@@ -1,0 +1,8 @@
+{
+  "port": 8765,
+  "syslog_port": 5514,
+  "api_key": "fortisiem-changeme",
+  "retention_days": 7,
+  "max_memory_events": 10000,
+  "cors_origin": "*"
+}

@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FortiSIEM Pro — Sign In</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --border:   #30363d;
+      --fg:       #e6edf3;
+      --muted:    #8b949e;
+      --accent:   #f57c00;
+      --accent2:  #ff9a3c;
+      --low:      #3fb950;
+      --err:      #f85149;
+      --info:     #58a6ff;
+      --radius:   10px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(245,124,0,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,124,0,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      gap: 32px;
+    }
+
+    /* Brand header */
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(135deg, #f57c00 0%, #ff9a3c 100%);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 32px rgba(245,124,0,.35);
+    }
+    .brand-name {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* Card */
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    /* Form */
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: .3px;
+    }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--fg);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245,124,0,.12);
+    }
+    .field input::placeholder { color: var(--muted); opacity: .6; }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .field-row label { margin-bottom: 0; }
+
+    /* Password toggle */
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 40px; }
+    .pw-toggle {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--muted);
+      padding: 4px;
+      line-height: 1;
+      font-size: 15px;
+    }
+    .pw-toggle:hover { color: var(--fg); }
+
+    /* Submit */
+    .btn-login {
+      width: 100%;
+      padding: 11px;
+      margin-top: 8px;
+      background: var(--accent);
+      border: none;
+      border-radius: 7px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, opacity .15s, transform .1s;
+      letter-spacing: .3px;
+    }
+    .btn-login:hover { background: var(--accent2); }
+    .btn-login:active { transform: scale(.98); }
+    .btn-login:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+    /* Error / success banner */
+    .banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 16px;
+      align-items: center;
+      gap: 8px;
+    }
+    .banner.err  { display: flex; background: rgba(248,81,73,.12); border: 1px solid rgba(248,81,73,.3); color: #f85149; }
+    .banner.ok   { display: flex; background: rgba(63,185,80,.12); border: 1px solid rgba(63,185,80,.3); color: #3fb950; }
+
+    /* Spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    /* Security badge */
+    .security-note {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .security-note span { color: var(--low); }
+
+    /* Footer */
+    .footer {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Brand -->
+  <div class="brand">
+    <div class="brand-logo">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L3 6v6c0 5.25 3.75 10.15 9 11.5C17.25 22.15 21 17.25 21 12V6L12 2z"
+              fill="rgba(255,255,255,.15)" stroke="rgba(255,255,255,.8)" stroke-width="1.5"/>
+        <path d="M8 11h8M8 14h5M8 8h8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-name">FortiSIEM <span style="color:var(--accent)">Pro</span></div>
+      <div class="brand-sub">Security Information & Event Management</div>
+    </div>
+  </div>
+
+  <!-- Login card -->
+  <div class="card">
+    <div class="card-title">Sign in to your account</div>
+    <div class="card-sub">Session expires after 1 hour of inactivity</div>
+
+    <div id="banner" class="banner" role="alert"></div>
+
+    <form id="loginForm" onsubmit="doLogin(event)" novalidate>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" type="text" placeholder="admin" autocomplete="username"
+               autocapitalize="none" spellcheck="false" required>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <label for="password">Password</label>
+        </div>
+        <div class="pw-wrap">
+          <input id="password" type="password" placeholder="••••••••"
+                 autocomplete="current-password" required>
+          <button type="button" class="pw-toggle" id="pwToggle" title="Show/hide password"
+                  onclick="togglePw()">👁</button>
+        </div>
+      </div>
+
+      <button class="btn-login" type="submit" id="loginBtn">Sign In</button>
+    </form>
+
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
+      <div class="security-note">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+          <path d="M8 1.5L2 4v4c0 3.5 2.5 6.75 6 7.5 3.5-.75 6-4 6-7.5V4L8 1.5z"
+                fill="none" stroke="#3fb950" stroke-width="1.5"/>
+          <path d="M5.5 8l2 2 3-3" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>JWT secured</span> · TLS-ready · 1-hour token expiry
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">FortiSIEM Pro v7.4 &nbsp;·&nbsp; All access is logged and audited</div>
+
+</div>
+
+<script>
+  const API = window.location.origin;
+
+  // If already logged in with a valid token, go straight to dashboard
+  (function checkExisting() {
+    const stored = (() => { try { return JSON.parse(localStorage.getItem('fortisiem_auth') || 'null'); } catch { return null; } })();
+    if (stored?.token && stored.exp > Math.floor(Date.now() / 1000) + 30) {
+      window.location.replace('/');
+    }
+  })();
+
+  function togglePw() {
+    const input = document.getElementById('password');
+    const btn   = document.getElementById('pwToggle');
+    if (input.type === 'password') { input.type = 'text'; btn.textContent = '🙈'; }
+    else                           { input.type = 'password'; btn.textContent = '👁'; }
+  }
+
+  function showBanner(msg, type) {
+    const b = document.getElementById('banner');
+    b.className = 'banner ' + type;
+    b.innerHTML = (type === 'err' ? '⚠ ' : '✓ ') + msg;
+  }
+  function hideBanner() {
+    document.getElementById('banner').className = 'banner';
+  }
+
+  async function doLogin(e) {
+    e.preventDefault();
+    hideBanner();
+
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const btn      = document.getElementById('loginBtn');
+
+    if (!username || !password) {
+      showBanner('Enter your username and password.', 'err'); return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Signing in…';
+
+    try {
+      const r = await fetch(API + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+
+      const data = await r.json();
+
+      if (!r.ok) {
+        showBanner(data.error || 'Login failed. Check your credentials.', 'err');
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+        // Shake the card
+        const card = document.querySelector('.card');
+        card.style.animation = 'none';
+        card.getBoundingClientRect();
+        card.style.animation = 'shake .4s ease';
+        return;
+      }
+
+      // Store auth data
+      localStorage.setItem('fortisiem_auth', JSON.stringify({
+        token: data.token, username: data.username,
+        role: data.role, exp: data.exp,
+      }));
+      // Also keep the server URL configured
+      localStorage.setItem('fortisiem_srv', JSON.stringify({ url: API, apiKey: 'fortisiem-changeme' }));
+
+      showBanner('Login successful. Redirecting…', 'ok');
+      btn.innerHTML = '✓ Authenticated';
+
+      setTimeout(() => window.location.replace('/'), 600);
+
+    } catch (err) {
+      showBanner('Cannot reach the server. Is FortiSIEM running?', 'err');
+      btn.disabled = false;
+      btn.textContent = 'Sign In';
+    }
+  }
+
+  // Focus username on load
+  window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('username').focus();
+  });
+</script>
+
+<style>
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%      { transform: translateX(-8px); }
+    40%      { transform: translateX(8px); }
+    60%      { transform: translateX(-5px); }
+    80%      { transform: translateX(5px); }
+  }
+</style>
+</body>
+</html>

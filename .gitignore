@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.env
+server/data/fp_suppressions.json
+server/data/incidents-*.jsonl
+server/data/events-*.jsonl
+server/data/users.json
+.DS_Store

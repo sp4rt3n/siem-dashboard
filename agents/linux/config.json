@@ -1,0 +1,124 @@
+{
+  "_comment": "FortiSIEM Linux Agent Configuration — edit before running",
+
+  "server": {
+    "url":     "http://YOUR_SIEM_SERVER_IP:8765",
+    "api_key": "fortisiem-changeme",
+    "tls":     false,
+    "timeout": 10
+  },
+
+  "agent": {
+    "id":       "",
+    "name":     "",
+    "org":      "Default",
+    "interval": 5,
+    "batch_size": 200,
+    "heartbeat_interval": 30
+  },
+
+  "log_sources": [
+    {
+      "id":      "auth",
+      "enabled": true,
+      "type":    "file",
+      "path":    "/var/log/auth.log",
+      "alt_paths": ["/var/log/secure"],
+      "parser":  "syslog_auth",
+      "tag":     "authentication"
+    },
+    {
+      "id":      "syslog",
+      "enabled": true,
+      "type":    "file",
+      "path":    "/var/log/syslog",
+      "alt_paths": ["/var/log/messages"],
+      "parser":  "syslog",
+      "tag":     "system"
+    },
+    {
+      "id":      "kern",
+      "enabled": true,
+      "type":    "file",
+      "path":    "/var/log/kern.log",
+      "alt_paths": [],
+      "parser":  "syslog",
+      "tag":     "kernel"
+    },
+    {
+      "id":      "dpkg",
+      "enabled": false,
+      "type":    "file",
+      "path":    "/var/log/dpkg.log",
+      "alt_paths": [],
+      "parser":  "syslog",
+      "tag":     "package"
+    },
+    {
+      "id":      "nginx",
+      "enabled": false,
+      "type":    "file",
+      "path":    "/var/log/nginx/access.log",
+      "alt_paths": ["/var/log/httpd/access_log"],
+      "parser":  "nginx_access",
+      "tag":     "web"
+    },
+    {
+      "id":      "nginx_error",
+      "enabled": false,
+      "type":    "file",
+      "path":    "/var/log/nginx/error.log",
+      "alt_paths": ["/var/log/httpd/error_log"],
+      "parser":  "nginx_error",
+      "tag":     "web"
+    },
+    {
+      "id":      "apache",
+      "enabled": false,
+      "type":    "file",
+      "path":    "/var/log/apache2/access.log",
+      "alt_paths": ["/var/log/httpd/access.log"],
+      "parser":  "apache_access",
+      "tag":     "web"
+    },
+    {
+      "id":      "journal",
+      "enabled": true,
+      "type":    "journald",
+      "units":   [],
+      "priorities": ["emerg","alert","crit","err","warning"],
+      "parser":  "journald",
+      "tag":     "journal"
+    },
+    {
+      "id":      "auditd",
+      "enabled": false,
+      "type":    "file",
+      "path":    "/var/log/audit/audit.log",
+      "alt_paths": [],
+      "parser":  "auditd",
+      "tag":     "audit"
+    },
+    {
+      "id":      "custom1",
+      "enabled": false,
+      "type":    "file",
+      "path":    "/var/log/myapp/app.log",
+      "alt_paths": [],
+      "parser":  "json",
+      "tag":     "application"
+    }
+  ],
+
+  "filters": {
+    "min_severity": "info",
+    "exclude_patterns": [],
+    "include_patterns": []
+  },
+
+  "process_monitor": {
+    "enabled":  false,
+    "interval": 60,
+    "watch_commands": ["nc","ncat","nmap","curl","wget","python","perl","bash -c"]
+  }
+}

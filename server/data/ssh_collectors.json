@@ -1,0 +1,21 @@
+[
+  {
+    "id": "ssh-mvhyhgz0",
+    "host": "100.84.100.79",
+    "user": "lotus_dev",
+    "hostname": "lotusdev",
+    "log_files": [
+      "/var/log/syslog",
+      "/var/log/auth.log",
+      "/var/log/kern.log",
+      "/var/log/fail2ban.log"
+    ],
+    "docker_enabled": true,
+    "enabled": true,
+    "status": "pending",
+    "lines_in": 0,
+    "created_at": "2026-10-21T10:15:09.612Z",
+    "last_event": null,
+    "error": null
+  }
+]
