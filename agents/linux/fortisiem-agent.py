@@ -82,6 +82,8 @@ class Parsers:
     )
     # Auditd: type=SYSCALL msg=audit(1705067025.123:456): arch=c000003e syscall=59 ...
     RE_AUDIT     = re.compile(r'type=(?P<type>\S+) msg=audit\((?P<ts>[^)]+)\): (?P<fields>.+)')
+    # UFW: "... [UFW BLOCK] IN=eth0 OUT= ... SRC=1.2.3.4 DST=5.6.7.8 ... PROTO=TCP SPT=12345 DPT=22"
+    RE_UFW       = re.compile(r'\[UFW (?P<action>\w+)\].*?(?:SRC=(?P<src>[\d.]+))?.*?(?:DST=(?P<dst>[\d.]+))?.*?(?:SPT=(?P<spt>\d+))?.*?(?:DPT=(?P<dpt>\d+))?.*?(?:PROTO=(?P<proto>\S+))?')
 
     @staticmethod
     def syslog(line, source='syslog'):
@@ -276,6 +278,52 @@ class Parsers:
         return ev
 
     @staticmethod
+    def ufw(line, source='ufw'):
+        """Parse UFW firewall log lines from /var/log/ufw.log."""
+        base = Parsers.syslog(line, source)
+        msg  = base.get('message', line)
+        m    = Parsers.RE_UFW.search(msg)
+        if not m:
+            return {**base, 'event_type': 'Firewall Event', 'log_source': source}
+        action = (m.group('action') or 'EVENT').upper()
+        src    = m.group('src') or ''
+        dst    = m.group('dst') or ''
+        dpt    = m.group('dpt') or ''
+        spt    = m.group('spt') or ''
+        proto  = (m.group('proto') or '').upper()
+        sev    = 'medium' if action == 'BLOCK' else 'low'
+        # High severity for blocks on sensitive ports
+        if action == 'BLOCK' and dpt in ('22','23','3389','5900','4444','1433','3306','5432'):
+            sev = 'high'
+        ev_type = f'Firewall {action.capitalize()}'
+        return {**base,
+            'event_type':  ev_type,
+            'severity':    sev,
+            'source_ip':   src,
+            'dest_ip':     dst,
+            'dest_port':   int(dpt) if dpt.isdigit() else None,
+            'source_port': int(spt) if spt.isdigit() else None,
+            'protocol':    proto,
+            'message':     f"UFW {action}: {proto} {src}:{spt} → {dst}:{dpt}",
+            'log_source':  source,
+            'tags':        ['firewall', f'ufw_{action.lower()}'],
+        }
+
+    @staticmethod
+    def nginx_error(line, source='nginx_error'):
+        """Parse Nginx error log lines."""
+        base = Parsers.syslog(line, source)
+        msg  = base.get('message', line)
+        sev  = 'high' if 'crit' in line or 'emerg' in line or 'alert' in line else \
+               'medium' if 'error' in line else 'low'
+        return {**base,
+            'event_type': 'Web Server Error',
+            'severity':   sev,
+            'log_source': source,
+            'tags':       ['web', 'nginx', 'error'],
+        }
+
+    @staticmethod
     def json_log(line, source='json'):
         """Parse JSON-format application logs."""
         try:
@@ -300,6 +348,8 @@ PARSER_MAP = {
     'syslog_auth':  Parsers.syslog_auth,
     'nginx_access': Parsers.nginx_access,
     'apache_access':Parsers.nginx_access,
+    'nginx_error':  Parsers.nginx_error,
+    'ufw':          Parsers.ufw,
     'journald':     Parsers.journald,
     'auditd':       Parsers.auditd,
     'json':         Parsers.json_log,

@@ -57,8 +57,16 @@ $EventTypeMap = @{
     4732 = @{ Type='Member Added to Local Group'; Sev='medium' }
     4756 = @{ Type='Member Added to Universal Group'; Sev='medium' }
     # Privilege use / process
+    4673 = @{ Type='Sensitive Privilege Use';   Sev='high' }
+    4674 = @{ Type='Privilege Use Attempt';     Sev='medium' }
     4688 = @{ Type='Process Creation';          Sev='low' }
     4689 = @{ Type='Process Termination';       Sev='info' }
+    # Registry modification
+    4657 = @{ Type='Registry Value Modified';   Sev='medium' }
+    # Object access
+    4663 = @{ Type='Object Access Attempt';     Sev='low' }
+    # Service installed via Service Control Manager (security audit version)
+    4697 = @{ Type='Service Installed';         Sev='high' }
     # Scheduled tasks
     4698 = @{ Type='Scheduled Task Created';    Sev='medium' }
     4699 = @{ Type='Scheduled Task Deleted';    Sev='medium' }
@@ -96,6 +104,21 @@ $EventTypeMap = @{
     # PowerShell
     4103 = @{ Type='PowerShell Module Logging'; Sev='medium' }
     4104 = @{ Type='PowerShell Script Block';   Sev='medium' }
+    # WMI activity (persistence / lateral movement)
+    5857 = @{ Type='WMI Activity';              Sev='medium' }
+    5858 = @{ Type='WMI Query Error';           Sev='medium' }
+    5859 = @{ Type='WMI Filter Subscription';   Sev='high' }
+    5860 = @{ Type='WMI Temporary Subscription'; Sev='medium' }
+    5861 = @{ Type='WMI Permanent Subscription'; Sev='critical' }
+    # AppLocker
+    8003 = @{ Type='AppLocker Execution Blocked'; Sev='high' }
+    8004 = @{ Type='AppLocker Execution Blocked'; Sev='high' }
+    8006 = @{ Type='AppLocker Script Blocked';    Sev='high' }
+    8007 = @{ Type='AppLocker Script Blocked';    Sev='high' }
+    # BITS client (suspicious background downloads)
+    3    = @{ Type='BITS Job Created';            Sev='low' }
+    59   = @{ Type='BITS Job Transfer';           Sev='low' }
+    60   = @{ Type='BITS Job Completed';          Sev='low' }
 }
 
 # MITRE ATT&CK mapping
@@ -103,7 +126,11 @@ $MitreMap = @{
     4625 = 'T1110'; 4648 = 'T1078'; 4698 = 'T1053';
     4700 = 'T1053'; 7045 = 'T1543'; 4688 = 'T1059';
     4104 = 'T1059.001'; 1102 = 'T1070.001'; 4726 = 'T1136';
-    4720 = 'T1136'; 1116 = 'T1204'; 5157 = 'T1041'
+    4720 = 'T1136'; 1116 = 'T1204'; 5157 = 'T1041';
+    4673 = 'T1134'; 4674 = 'T1134'; 4697 = 'T1543.003';
+    4657 = 'T1112'; 5861 = 'T1546.003'; 5859 = 'T1546.003';
+    8003 = 'T1562.001'; 8004 = 'T1562.001';
+    59   = 'T1197'; 60 = 'T1197'
 }
 
 # Level → Severity
@@ -218,6 +245,39 @@ function Parse-Event {
                     $event['dest_ip']    = [string]$props[5].Value
                     $event['dest_port']  = [string]$props[6].Value
                     $event['protocol']   = [string]$props[7].Value
+                }
+            }
+            # Service installed (security audit version)
+            4697 {
+                if ($props.Count -ge 1) {
+                    $event['process'] = [string]$props[0].Value
+                    $event['message'] = "Service installed: $([string]$props[0].Value)"
+                }
+            }
+            # WMI permanent subscription (high-risk persistence)
+            5861 {
+                $event['severity'] = 'critical'
+                $event['message']  = "WMI Permanent Subscription created — potential persistence: $($msg.Substring(0,[Math]::Min($msg.Length,300)))"
+                $event['tags']     = @('wmi', 'persistence', 'T1546.003')
+            }
+            # WMI filter subscription
+            5859 {
+                $event['severity'] = 'high'
+                $event['tags']     = @('wmi', 'T1546.003')
+            }
+            # AppLocker block — extract blocked process from message
+            8003, 8004, 8006, 8007 {
+                $blockedPath = if ($msg -match '%OSDRIVE%\\[^\s]+|C:\\[^\s]+\.(?:exe|dll|ps1|vbs|js|bat)') { $Matches[0] } else { '' }
+                if ($blockedPath) { $event['process'] = $blockedPath }
+                $event['message'] = "AppLocker blocked: $blockedPath — $($msg.Substring(0,[Math]::Min($msg.Length,300)))"
+            }
+            # BITS suspicious download
+            59, 60 {
+                $url = if ($msg -match 'https?://\S+') { $Matches[0] } else { '' }
+                if ($url) {
+                    $event['message'] = "BITS transfer: $url"
+                    # Flag external downloads as medium severity
+                    if ($url -notmatch '\.microsoft\.com|\.windowsupdate\.com') { $event['severity'] = 'medium' }
                 }
             }
             # PowerShell script block

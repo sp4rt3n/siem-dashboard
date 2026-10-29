@@ -342,6 +342,11 @@ const App = {
         this._dispatchToView('ws_ticket_update', msg.payload);
         break;
 
+      case 'incident_update':
+        // Incident status changed (e.g. synced from ticket close/resolve)
+        this._dispatchToView('ws_incident_update', msg.payload);
+        break;
+
       case 'fp_suppressed':
         // A new FP suppression was created — dispatch to all views (incidents will auto-clear)
         this._dispatchToView('ws_fp_suppressed', msg.payload);

@@ -94,8 +94,10 @@ const TicketsView = {
     </div>`;
   },
 
-  mount(container) {
-    this._load();
+  mount(container, param) {
+    this._load().then(() => {
+      if (param?.fromIncident) this._openCreateFromIncident(param.fromIncident);
+    });
   },
 
   onLive(eventName, data) {
@@ -164,20 +166,24 @@ const TicketsView = {
   },
 
   _row(t) {
-    const sel = this.selected?.id === t.id;
-    const now = Date.now();
-    const sla = this._slaLabel(t, now);
-    const prioColor = this.PRIO_COLOR[t.priority] || 'var(--fg-muted)';
+    const sel    = this.selected?.id === t.id;
+    const closed = t.status === 'closed';
+    const now    = Date.now();
+    const sla    = this._slaLabel(t, now);
     const statusColor = this.STATUS_COLOR[t.status] || 'var(--fg-muted)';
     const ts  = t.created_at ? new Date(t.created_at).toLocaleDateString() : '—';
-    const unread = t.comments?.filter(c => c.type === 'comment').length || 0;
-    return `<tr class="${sel?'selected':''}" onclick="TicketsView.select('${t.id}')">
-      <td class="table-mono" style="font-size:11px;color:var(--accent)">${_esc(t.id)}</td>
+    const rowStyle = closed ? 'opacity:0.5;' : '';
+    const titleStyle = closed
+      ? 'text-decoration:line-through;color:var(--fg-muted);font-weight:400'
+      : `font-weight:${t.status==='open'||t.status==='escalated'?'600':'400'}`;
+    return `<tr class="${sel?'selected':''}" style="${rowStyle}" onclick="TicketsView.select('${t.id}')">
+      <td class="table-mono" style="font-size:11px;color:${closed?'var(--fg-muted)':'var(--accent)'}">${_esc(t.id)}</td>
       <td style="font-size:12px;max-width:260px">
-        <div class="truncate" style="font-weight:${t.status==='open'||t.status==='escalated'?'600':'400'}">${_esc(t.title)}</div>
+        <div class="truncate" style="${titleStyle}">${_esc(t.title)}</div>
         ${t.incident_id?`<div style="font-size:10px;color:var(--fg-muted)">← ${_esc(t.incident_id)}</div>`:''}
+        ${closed&&t.closed_at?`<div style="font-size:10px;color:var(--fg-muted)">Closed ${new Date(t.closed_at).toLocaleDateString()}</div>`:''}
       </td>
-      <td><span class="sev sev-${t.priority}">${t.priority||'—'}</span></td>
+      <td><span class="sev sev-${t.priority}" style="${closed?'opacity:0.5':''}}">${t.priority||'—'}</span></td>
       <td><span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;color:${statusColor}">
         <span style="width:6px;height:6px;border-radius:50%;background:${statusColor};flex-shrink:0"></span>
         ${this.STATUS_LABEL[t.status]||t.status}
@@ -327,11 +333,15 @@ const TicketsView = {
       btns.push(`<button class="btn btn-success btn-sm" onclick="TicketsView._openResolve('${t.id}')">✓ Resolve</button>`);
     }
     if (s === 'resolved') {
-      btns.push(`<button class="btn btn-secondary btn-sm" onclick="TicketsView._quickStatus('${t.id}','closed')">🔒 Close</button>`);
       btns.push(`<button class="btn btn-secondary btn-sm" onclick="TicketsView._quickStatus('${t.id}','open')">↩ Reopen</button>`);
     }
     if (s === 'closed') {
       btns.push(`<button class="btn btn-secondary btn-sm" onclick="TicketsView._quickStatus('${t.id}','open')">↩ Reopen</button>`);
+    }
+
+    // Close button available from any non-closed status
+    if (s !== 'closed') {
+      btns.push(`<button class="btn btn-sm" style="background:#1a1a2e;color:var(--fg-muted);border:1px solid var(--border)" onclick="TicketsView._openClose('${t.id}')">🔒 Close</button>`);
     }
 
     btns.push(`<button class="btn btn-secondary btn-sm" onclick="TicketsView._openComment('${t.id}')">💬 Comment</button>`);
@@ -451,6 +461,56 @@ const TicketsView = {
     App.toast(`Ticket escalated to ${to}`, 'warning');
   },
 
+  // ── Close modal ──────────────────────────────────────────────────────────────
+  _openClose(id) {
+    const t = this._tickets.find(x => x.id === id);
+    App.showModal(`Close Ticket — ${id}`, `
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div style="padding:10px 14px;background:var(--bg-elevated);border-radius:var(--radius-sm);border:1px solid var(--border);font-size:12px;color:var(--fg-secondary)">
+          Closing <strong>${_esc(t?.title||id)}</strong>. This will mark the ticket as closed and stop SLA tracking.
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Resolution Type</label>
+          <select class="form-control" id="close-res-type">
+            <option value="true_positive">True Positive — confirmed threat, handled</option>
+            <option value="false_positive">False Positive — not a real threat</option>
+            <option value="duplicate">Duplicate — covered by another ticket</option>
+            <option value="not_applicable">Not Applicable</option>
+            <option value="resolved_by_change">Resolved by Change</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Closing Notes *</label>
+          <textarea class="form-control" id="close-notes" rows="4"
+            placeholder="Describe what was investigated, what was found, and why this ticket is being closed..."></textarea>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn btn-ghost" onclick="App.closeModal()">Cancel</button>
+          <button class="btn btn-sm" style="background:#1a1a2e;color:var(--fg-secondary);border:1px solid var(--border)"
+            onclick="TicketsView._doClose('${id}')">🔒 Close Ticket</button>
+        </div>
+      </div>`, { wide: false });
+  },
+
+  async _doClose(id) {
+    const resolution       = document.getElementById('close-res-type')?.value;
+    const resolution_notes = document.getElementById('close-notes')?.value?.trim();
+    if (!resolution_notes) { App.toast('Closing notes are required', 'error'); return; }
+    await SIEM_DATA.apiFetch(`/api/tickets/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        status: 'closed',
+        resolution,
+        resolution_notes,
+        actor: 'Analyst',
+      }),
+    });
+    App.closeModal();
+    await this._load();
+    App.toast(`Ticket ${id} closed`, 'success');
+  },
+
   // ── Resolve modal ────────────────────────────────────────────────────────────
   _openResolve(id) {
     App.showModal(`Resolve Ticket — ${id}`, `
@@ -554,6 +614,74 @@ const TicketsView = {
   },
 
   // ── Create ticket modal ───────────────────────────────────────────────────────
+  _openCreateFromIncident(inc) {
+    const sevToPrio = { critical:'critical', high:'high', medium:'medium', low:'low' };
+    const prio = sevToPrio[inc.severity?.toLowerCase()] || 'high';
+    const ts   = inc.timestamp ? new Date(inc.timestamp).toLocaleString() : 'Unknown';
+    const desc = [
+      `Incident ID : ${inc.id}`,
+      `Rule        : ${inc.rule_name || inc.title || '—'}`,
+      `Severity    : ${(inc.severity||'').toUpperCase()}`,
+      inc.source_ip ? `Source IP   : ${inc.source_ip}` : null,
+      inc.host      ? `Host        : ${inc.host}`      : null,
+      inc.user      ? `User        : ${inc.user}`      : null,
+      inc.mitre_technique ? `MITRE ATT&CK: ${inc.mitre_technique}` : null,
+      `Detected    : ${ts}`,
+      `Status      : ${inc.status || 'open'}`,
+      '',
+      'This ticket was raised automatically from the Incidents tab.',
+    ].filter(l => l !== null).join('\n');
+
+    App.showModal('Raise Ticket', `
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Title *</label>
+          <input class="form-control" id="new-tkt-title" type="text"
+            value="${_esc(inc.title || inc.rule_name || '')}">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Priority</label>
+            <select class="form-control" id="new-tkt-prio">
+              ${['critical','high','medium','low'].map(p =>
+                `<option value="${p}" ${p===prio?'selected':''}>${p.charAt(0).toUpperCase()+p.slice(1)}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Category</label>
+            <select class="form-control" id="new-tkt-cat">
+              <option value="security" selected>Security</option>
+              <option value="availability">Availability</option>
+              <option value="performance">Performance</option>
+              <option value="compliance">Compliance</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" id="new-tkt-desc" rows="7"
+            style="font-family:monospace;font-size:11px">${_esc(desc)}</textarea>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Assignee</label>
+            <input class="form-control" id="new-tkt-assign" type="text" placeholder="Analyst name (optional)">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Linked Incident</label>
+            <input class="form-control" id="new-tkt-inc" type="text"
+              value="${_esc(inc.id)}" readonly style="opacity:0.7">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn btn-ghost" onclick="App.closeModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="TicketsView._doCreate()">Create Ticket</button>
+        </div>
+      </div>`, { wide: false });
+  },
+
   _openCreate(incidentId, incidentTitle) {
     App.showModal('New Ticket', `
       <div style="display:flex;flex-direction:column;gap:14px">

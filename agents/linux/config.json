@@ -47,12 +47,30 @@
     },
     {
       "id":      "dpkg",
-      "enabled": false,
+      "enabled": true,
       "type":    "file",
       "path":    "/var/log/dpkg.log",
       "alt_paths": [],
       "parser":  "syslog",
       "tag":     "package"
+    },
+    {
+      "id":      "ufw",
+      "enabled": true,
+      "type":    "file",
+      "path":    "/var/log/ufw.log",
+      "alt_paths": [],
+      "parser":  "syslog",
+      "tag":     "firewall"
+    },
+    {
+      "id":      "cron",
+      "enabled": true,
+      "type":    "file",
+      "path":    "/var/log/cron.log",
+      "alt_paths": ["/var/log/cron"],
+      "parser":  "syslog",
+      "tag":     "scheduler"
     },
     {
       "id":      "nginx",
@@ -68,7 +86,7 @@
       "enabled": false,
       "type":    "file",
       "path":    "/var/log/nginx/error.log",
-      "alt_paths": ["/var/log/httpd/error_log"],
+      "alt_paths": ["/var/log/httpd/error_log", "/var/log/apache2/error.log"],
       "parser":  "nginx_error",
       "tag":     "web"
     },
@@ -85,8 +103,8 @@
       "id":      "journal",
       "enabled": true,
       "type":    "journald",
-      "units":   [],
-      "priorities": ["emerg","alert","crit","err","warning"],
+      "units":   ["sshd", "cron", "sudo", "su", "useradd", "userdel", "passwd", "systemd", "NetworkManager", "firewalld", "auditd"],
+      "priorities": ["emerg","alert","crit","err","warning","notice","info"],
       "parser":  "journald",
       "tag":     "journal"
     },

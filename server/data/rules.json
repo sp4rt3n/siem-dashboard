@@ -1,6 +1,7 @@
 {
   "brute_force": {
     "id": "brute_force",
+    "internal_id": "brute_force",
     "name": "SSH Brute Force",
     "enabled": true,
     "threshold": 5,
@@ -11,8 +12,13 @@
     "exclude_hosts": [],
     "description": "Fires when the same source IP fails SSH login N times within the time window. Maps to failed PAM auth / sshd authentication failure in Linux syslog.",
     "mitre": "T1110",
+    "mitre_tactic": "Credential Access",
     "category": "Authentication",
-    "platform": ["linux"],
+    "phCat": "Security",
+    "phSub": "Authentication",
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "syslog/sshd",
     "confidence": 90,
@@ -20,6 +26,7 @@
   },
   "priv_esc": {
     "id": "priv_esc",
+    "internal_id": "priv_esc",
     "name": "Sudo Privilege Escalation",
     "enabled": true,
     "severity": "high",
@@ -27,8 +34,13 @@
     "exclude_hosts": [],
     "description": "Fires when a user escalates to root via sudo. Detected via sudo: <user> COMMAND in syslog.",
     "mitre": "T1078",
+    "mitre_tactic": "Privilege Escalation",
     "category": "Privilege Escalation",
-    "platform": ["linux"],
+    "phCat": "Security",
+    "phSub": "Identity",
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "syslog/sudo",
     "confidence": 85,
@@ -36,6 +48,7 @@
   },
   "new_account": {
     "id": "new_account",
+    "internal_id": "new_account",
     "name": "New User Account Created",
     "enabled": true,
     "severity": "medium",
@@ -43,15 +56,24 @@
     "exclude_hosts": [],
     "description": "Fires when a new user account is created on the system. Windows: Event 4720. Linux: useradd/adduser in syslog.",
     "mitre": "T1136",
+    "mitre_tactic": "Persistence",
     "category": "Persistence",
-    "platform": ["windows","linux"],
-    "event_ids": [4720],
+    "phCat": "Security",
+    "phSub": "Identity",
+    "platform": [
+      "windows",
+      "linux"
+    ],
+    "event_ids": [
+      4720
+    ],
     "log_source": "Security / syslog",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "sys_critical": {
     "id": "sys_critical",
+    "internal_id": "sys_critical",
     "name": "Critical System Event",
     "enabled": true,
     "severity": "critical",
@@ -59,8 +81,14 @@
     "exclude_processes": [],
     "description": "Fires on any ingested event classified as severity=critical.",
     "mitre": "T1499",
+    "mitre_tactic": "Impact",
     "category": "Impact",
-    "platform": ["windows","linux"],
+    "phCat": "System",
+    "phSub": "Resource",
+    "platform": [
+      "windows",
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "All",
     "confidence": 95,
@@ -68,6 +96,7 @@
   },
   "after_hours": {
     "id": "after_hours",
+    "internal_id": "after_hours",
     "name": "After-Hours Authentication",
     "enabled": true,
     "severity": "medium",
@@ -77,15 +106,24 @@
     "exclude_hosts": [],
     "description": "Fires when a successful login occurs outside business hours. Windows: Event 4624. Linux: PAM session opened.",
     "mitre": "T1078",
+    "mitre_tactic": "Defense Evasion",
     "category": "Authentication",
-    "platform": ["windows","linux"],
-    "event_ids": [4624],
+    "phCat": "Security",
+    "phSub": "Authentication",
+    "platform": [
+      "windows",
+      "linux"
+    ],
+    "event_ids": [
+      4624
+    ],
     "log_source": "Security / syslog",
     "confidence": 75,
     "author": "FortiSIEM"
   },
   "high_flood": {
     "id": "high_flood",
+    "internal_id": "high_flood",
     "name": "High-Severity Event Flood",
     "enabled": true,
     "threshold": 10,
@@ -95,15 +133,77 @@
     "exclude_processes": [],
     "description": "Fires when a single process generates N+ high/critical events within the time window.",
     "mitre": "T1499",
+    "mitre_tactic": "Impact",
     "category": "Impact",
-    "platform": ["windows","linux"],
+    "phCat": "Security",
+    "phSub": "Impact",
+    "platform": [
+      "windows",
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "All",
     "confidence": 80,
     "author": "FortiSIEM"
   },
-
+  "docker_crashloop": {
+    "id": "PH_RULE_DOCKER_2001",
+    "internal_id": "docker_crashloop",
+    "name": "Container Crash Loop Detected",
+    "enabled": true,
+    "severity": "critical",
+    "exclude_hosts": [],
+    "description": "Fires when a container restarts 5+ times within 5 minutes. Indicates application crash loop, resource starvation, or misconfiguration.",
+    "mitre": "T1610",
+    "mitre_tactic": "Execution",
+    "category": "System/Container",
+    "phCat": "System",
+    "phSub": "Container"
+  },
+  "apparmor_burst": {
+    "id": "PH_RULE_SEC_2002",
+    "internal_id": "apparmor_burst",
+    "name": "AppArmor Policy Violation Burst",
+    "enabled": true,
+    "severity": "high",
+    "exclude_hosts": [],
+    "description": "Fires when 10+ AppArmor DENIED events occur within 60 seconds on the same host. May indicate container escape attempt or security policy bypass.",
+    "mitre": "T1611",
+    "mitre_tactic": "Privilege Escalation",
+    "category": "Security/Policy",
+    "phCat": "Security",
+    "phSub": "Policy"
+  },
+  "oom_kill": {
+    "id": "PH_RULE_SYS_3001",
+    "internal_id": "oom_kill",
+    "name": "Out-Of-Memory Process Kill",
+    "enabled": true,
+    "severity": "critical",
+    "exclude_hosts": [],
+    "description": "Fires when the Linux OOM killer terminates a process due to memory exhaustion. Indicates resource starvation or memory leak.",
+    "mitre": "T1499.004",
+    "mitre_tactic": "Impact",
+    "category": "System/Resource",
+    "phCat": "System",
+    "phSub": "Resource"
+  },
+  "segfault": {
+    "id": "PH_RULE_SYS_3002",
+    "internal_id": "segfault",
+    "name": "Process Segmentation Fault",
+    "enabled": true,
+    "severity": "high",
+    "exclude_hosts": [],
+    "description": "Fires when a process crashes with SIGSEGV (segmentation fault). May indicate exploit attempt, memory corruption, or software bug.",
+    "mitre": "T1203",
+    "mitre_tactic": "Execution",
+    "category": "System/Application",
+    "phCat": "System",
+    "phSub": "Application"
+  },
   "win_logon_failure": {
+    "internal_id": "win_logon_failure",
     "id": "win_logon_failure",
     "name": "Windows Logon Failure (4625)",
     "enabled": true,
@@ -115,13 +215,18 @@
     "description": "Multiple failed Windows interactive/network logon attempts. Event 4625 Sub-Status 0xC000006A = wrong password, 0xC0000064 = unknown user.",
     "mitre": "T1110.001",
     "category": "Authentication",
-    "platform": ["windows"],
-    "event_ids": [4625],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4625
+    ],
     "log_source": "Windows Security",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "win_logon_success_new_host": {
+    "internal_id": "win_logon_success_new_host",
     "id": "win_logon_success_new_host",
     "name": "Interactive Logon from Unusual Workstation",
     "enabled": true,
@@ -131,13 +236,18 @@
     "description": "Successful network logon (Type 3) from a new source host for that user. Event 4624 Logon Type 3. Possible lateral movement.",
     "mitre": "T1078.002",
     "category": "Lateral Movement",
-    "platform": ["windows"],
-    "event_ids": [4624],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4624
+    ],
     "log_source": "Windows Security",
     "confidence": 70,
     "author": "FortiSIEM"
   },
   "win_rdp_logon": {
+    "internal_id": "win_rdp_logon",
     "id": "win_rdp_logon",
     "name": "RDP Logon Detected (4624 Type 10)",
     "enabled": true,
@@ -147,13 +257,18 @@
     "description": "Remote Desktop logon detected. Event 4624 Logon Type 10 or 7 (RemoteInteractive / Unlock). Baseline and alert on new source IPs.",
     "mitre": "T1021.001",
     "category": "Lateral Movement",
-    "platform": ["windows"],
-    "event_ids": [4624],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4624
+    ],
     "log_source": "Windows Security",
     "confidence": 75,
     "author": "FortiSIEM"
   },
   "win_rdp_brute": {
+    "internal_id": "win_rdp_brute",
     "id": "win_rdp_brute",
     "name": "RDP Brute Force Attempt",
     "enabled": true,
@@ -165,13 +280,18 @@
     "description": "Multiple RDP authentication failures in rapid succession. Event 4625 Logon Type 10. Often precedes RDP exploitation.",
     "mitre": "T1110.001",
     "category": "Authentication",
-    "platform": ["windows"],
-    "event_ids": [4625],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4625
+    ],
     "log_source": "Windows Security",
     "confidence": 92,
     "author": "FortiSIEM"
   },
   "win_account_locked": {
+    "internal_id": "win_account_locked",
     "id": "win_account_locked",
     "name": "Account Lockout (4740)",
     "enabled": true,
@@ -181,13 +301,18 @@
     "description": "User account locked out due to repeated authentication failures. Event 4740. Indicates brute force or password spray.",
     "mitre": "T1110",
     "category": "Authentication",
-    "platform": ["windows"],
-    "event_ids": [4740],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4740
+    ],
     "log_source": "Windows Security",
     "confidence": 90,
     "author": "FortiSIEM"
   },
   "win_password_spray": {
+    "internal_id": "win_password_spray",
     "id": "win_password_spray",
     "name": "Password Spray — Many Accounts, Few Failures Each",
     "enabled": true,
@@ -199,29 +324,43 @@
     "description": "Single source IP fails auth against 10+ distinct accounts within 5 min. Event 4625. Classic password spray pattern.",
     "mitre": "T1110.003",
     "category": "Authentication",
-    "platform": ["windows"],
-    "event_ids": [4625],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4625
+    ],
     "log_source": "Windows Security",
     "confidence": 93,
     "author": "FortiSIEM"
   },
   "win_priv_esc_4672": {
+    "internal_id": "win_priv_esc_4672",
     "id": "win_priv_esc_4672",
     "name": "Special Privilege Logon (4672)",
     "enabled": true,
     "severity": "high",
-    "exclude_users": ["SYSTEM","LOCAL SERVICE","NETWORK SERVICE"],
+    "exclude_users": [
+      "SYSTEM",
+      "LOCAL SERVICE",
+      "NETWORK SERVICE"
+    ],
     "exclude_hosts": [],
     "description": "Logon with sensitive privileges assigned (SeDebugPrivilege, SeBackupPrivilege, SeTakeOwnershipPrivilege). Event 4672. Anomalous for non-service accounts.",
     "mitre": "T1078.004",
     "category": "Privilege Escalation",
-    "platform": ["windows"],
-    "event_ids": [4672],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4672
+    ],
     "log_source": "Windows Security",
     "confidence": 80,
     "author": "FortiSIEM"
   },
   "win_group_change": {
+    "internal_id": "win_group_change",
     "id": "win_group_change",
     "name": "Security Group Membership Changed (4728/4732/4756)",
     "enabled": true,
@@ -231,13 +370,20 @@
     "description": "User added to security-enabled group. Events: 4728 (global), 4732 (local), 4756 (universal). Adding to Administrators or Domain Admins is critical.",
     "mitre": "T1078.002",
     "category": "Persistence",
-    "platform": ["windows"],
-    "event_ids": [4728, 4732, 4756],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4728,
+      4732,
+      4756
+    ],
     "log_source": "Windows Security",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "win_account_enabled": {
+    "internal_id": "win_account_enabled",
     "id": "win_account_enabled",
     "name": "Disabled Account Re-Enabled (4722)",
     "enabled": true,
@@ -247,13 +393,18 @@
     "description": "A previously disabled user account was re-enabled. Event 4722. Could indicate persistence or insider threat activity.",
     "mitre": "T1098",
     "category": "Persistence",
-    "platform": ["windows"],
-    "event_ids": [4722],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4722
+    ],
     "log_source": "Windows Security",
     "confidence": 82,
     "author": "FortiSIEM"
   },
   "win_account_deleted": {
+    "internal_id": "win_account_deleted",
     "id": "win_account_deleted",
     "name": "User Account Deleted (4726)",
     "enabled": true,
@@ -263,13 +414,18 @@
     "description": "A user account was deleted. Event 4726. May indicate cleanup after unauthorized access or insider threat.",
     "mitre": "T1531",
     "category": "Impact",
-    "platform": ["windows"],
-    "event_ids": [4726],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4726
+    ],
     "log_source": "Windows Security",
     "confidence": 78,
     "author": "FortiSIEM"
   },
   "win_password_change": {
+    "internal_id": "win_password_change",
     "id": "win_password_change",
     "name": "User Password Changed (4723/4724)",
     "enabled": true,
@@ -279,30 +435,47 @@
     "description": "A user's password was changed (4723: by self) or reset (4724: by admin). Investigate unexpected resets outside approved workflow.",
     "mitre": "T1098",
     "category": "Credential Access",
-    "platform": ["windows"],
-    "event_ids": [4723, 4724],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4723,
+      4724
+    ],
     "log_source": "Windows Security",
     "confidence": 75,
     "author": "FortiSIEM"
   },
   "win_process_creation": {
+    "internal_id": "win_process_creation",
     "id": "win_process_creation",
     "name": "Suspicious Process Creation (4688)",
     "enabled": true,
     "severity": "high",
     "exclude_users": [],
     "exclude_hosts": [],
-    "exclude_processes": ["svchost.exe","lsass.exe","csrss.exe","wininit.exe","services.exe"],
+    "exclude_processes": [
+      "svchost.exe",
+      "lsass.exe",
+      "csrss.exe",
+      "wininit.exe",
+      "services.exe"
+    ],
     "description": "New process created with suspicious parent-child relationship or from unusual path. Event 4688. Requires process creation auditing to be enabled.",
     "mitre": "T1059",
     "category": "Execution",
-    "platform": ["windows"],
-    "event_ids": [4688],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4688
+    ],
     "log_source": "Windows Security",
     "confidence": 78,
     "author": "FortiSIEM"
   },
   "win_cmd_powershell": {
+    "internal_id": "win_cmd_powershell",
     "id": "win_cmd_powershell",
     "name": "PowerShell Script Execution (4104)",
     "enabled": true,
@@ -312,13 +485,18 @@
     "description": "PowerShell script block logging event. Event 4104 captures full script content. Alert on encoded commands, download cradles, AMSI bypass, and Invoke-Expression.",
     "mitre": "T1059.001",
     "category": "Execution",
-    "platform": ["windows"],
-    "event_ids": [4104],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4104
+    ],
     "log_source": "Microsoft-Windows-PowerShell/Operational",
     "confidence": 85,
     "author": "FortiSIEM"
   },
   "win_powershell_encoded": {
+    "internal_id": "win_powershell_encoded",
     "id": "win_powershell_encoded",
     "name": "PowerShell Encoded Command Execution",
     "enabled": true,
@@ -328,13 +506,19 @@
     "description": "PowerShell invoked with -EncodedCommand or -enc flag. Frequently used to obfuscate malicious payloads. Events 4688 + 4104.",
     "mitre": "T1059.001",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [4688, 4104],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4688,
+      4104
+    ],
     "log_source": "Windows Security / PowerShell",
     "confidence": 92,
     "author": "FortiSIEM"
   },
   "win_wmi_execution": {
+    "internal_id": "win_wmi_execution",
     "id": "win_wmi_execution",
     "name": "WMI Remote Execution (5857/5858/5861)",
     "enabled": true,
@@ -344,13 +528,21 @@
     "description": "WMI activity logged — remote execution or persistence via WMI event subscription. Events 5857–5861 from Microsoft-Windows-WMI-Activity.",
     "mitre": "T1047",
     "category": "Execution",
-    "platform": ["windows"],
-    "event_ids": [5857, 5858, 5860, 5861],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      5857,
+      5858,
+      5860,
+      5861
+    ],
     "log_source": "Microsoft-Windows-WMI-Activity/Operational",
     "confidence": 82,
     "author": "FortiSIEM"
   },
   "win_scheduled_task": {
+    "internal_id": "win_scheduled_task",
     "id": "win_scheduled_task",
     "name": "Scheduled Task Created/Modified (4698/4702)",
     "enabled": true,
@@ -360,13 +552,19 @@
     "description": "New scheduled task created (4698) or modified (4702). Common persistence mechanism. Inspect TaskContent for suspicious executables or commands.",
     "mitre": "T1053.005",
     "category": "Persistence",
-    "platform": ["windows"],
-    "event_ids": [4698, 4702],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4698,
+      4702
+    ],
     "log_source": "Windows Security",
     "confidence": 85,
     "author": "FortiSIEM"
   },
   "win_service_install": {
+    "internal_id": "win_service_install",
     "id": "win_service_install",
     "name": "New Service Installed (4697/7045)",
     "enabled": true,
@@ -376,30 +574,47 @@
     "description": "A new service was installed. Event 4697 (Security) or 7045 (System). Used for persistence and privilege escalation. Alert on services from temp or user-writable paths.",
     "mitre": "T1543.003",
     "category": "Persistence",
-    "platform": ["windows"],
-    "event_ids": [4697, 7045],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4697,
+      7045
+    ],
     "log_source": "Windows Security / System",
     "confidence": 87,
     "author": "FortiSIEM"
   },
   "win_lsass_access": {
+    "internal_id": "win_lsass_access",
     "id": "win_lsass_access",
     "name": "LSASS Memory Access (10 / 4656)",
     "enabled": true,
     "severity": "critical",
-    "exclude_users": ["SYSTEM"],
+    "exclude_users": [
+      "SYSTEM"
+    ],
     "exclude_hosts": [],
-    "exclude_processes": ["MsMpEng.exe","csrss.exe"],
+    "exclude_processes": [
+      "MsMpEng.exe",
+      "csrss.exe"
+    ],
     "description": "Process opened a handle to lsass.exe. Event 10 from Sysmon or 4656 with Object=lsass. Classic credential dumping (Mimikatz, ProcDump).",
     "mitre": "T1003.001",
     "category": "Credential Access",
-    "platform": ["windows"],
-    "event_ids": [10, 4656],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      10,
+      4656
+    ],
     "log_source": "Sysmon / Windows Security",
     "confidence": 95,
     "author": "FortiSIEM"
   },
   "win_sam_dump": {
+    "internal_id": "win_sam_dump",
     "id": "win_sam_dump",
     "name": "SAM / NTDS Credential Dump",
     "enabled": true,
@@ -409,13 +624,18 @@
     "description": "Attempt to access SAM hive, NTDS.dit, or SYSTEM hive for offline credential extraction. Event 4663 on registry keys or file access.",
     "mitre": "T1003.002",
     "category": "Credential Access",
-    "platform": ["windows"],
-    "event_ids": [4663],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4663
+    ],
     "log_source": "Windows Security",
     "confidence": 96,
     "author": "FortiSIEM"
   },
   "win_reg_run_key": {
+    "internal_id": "win_reg_run_key",
     "id": "win_reg_run_key",
     "name": "Registry Run Key Modified (4657)",
     "enabled": true,
@@ -425,13 +645,18 @@
     "description": "Write to HKLM/HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run*. Event 4657. Classic persistence mechanism for malware auto-start.",
     "mitre": "T1547.001",
     "category": "Persistence",
-    "platform": ["windows"],
-    "event_ids": [4657],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4657
+    ],
     "log_source": "Windows Security",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "win_audit_log_cleared": {
+    "internal_id": "win_audit_log_cleared",
     "id": "win_audit_log_cleared",
     "name": "Security Audit Log Cleared (1102/104)",
     "enabled": true,
@@ -441,13 +666,19 @@
     "description": "Windows Security Event Log cleared (1102) or System Log cleared (104). Strong indicator of post-compromise cover-up.",
     "mitre": "T1070.001",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [1102, 104],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      1102,
+      104
+    ],
     "log_source": "Windows Security / System",
     "confidence": 98,
     "author": "FortiSIEM"
   },
   "win_audit_policy_change": {
+    "internal_id": "win_audit_policy_change",
     "id": "win_audit_policy_change",
     "name": "Audit Policy Changed (4719)",
     "enabled": true,
@@ -457,13 +688,18 @@
     "description": "System audit policy was changed. Event 4719. Attackers disable auditing to evade detection. Any unexpected change should be investigated.",
     "mitre": "T1562.002",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [4719],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4719
+    ],
     "log_source": "Windows Security",
     "confidence": 95,
     "author": "FortiSIEM"
   },
   "win_firewall_change": {
+    "internal_id": "win_firewall_change",
     "id": "win_firewall_change",
     "name": "Windows Firewall Rule Added/Modified (2004/2005)",
     "enabled": true,
@@ -473,13 +709,19 @@
     "description": "Firewall rule created (2004) or modified (2005). Attackers add rules to allow C2 traffic or disable blocking rules.",
     "mitre": "T1562.004",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [2004, 2005],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      2004,
+      2005
+    ],
     "log_source": "Microsoft-Windows-Windows Firewall With Advanced Security",
     "confidence": 80,
     "author": "FortiSIEM"
   },
   "win_defender_disabled": {
+    "internal_id": "win_defender_disabled",
     "id": "win_defender_disabled",
     "name": "Windows Defender Disabled (5001/5010/5012)",
     "enabled": true,
@@ -489,13 +731,20 @@
     "description": "Windows Defender real-time protection disabled (5001), antivirus protection disabled (5010), or antispyware disabled (5012). Strong defense evasion indicator.",
     "mitre": "T1562.001",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [5001, 5010, 5012],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      5001,
+      5010,
+      5012
+    ],
     "log_source": "Microsoft-Windows-Windows Defender/Operational",
     "confidence": 97,
     "author": "FortiSIEM"
   },
   "win_network_share_access": {
+    "internal_id": "win_network_share_access",
     "id": "win_network_share_access",
     "name": "Admin Share Access (5140/5145)",
     "enabled": true,
@@ -505,13 +754,19 @@
     "description": "Network share object accessed. Event 5140 (share), 5145 (file). Alert on access to ADMIN$, C$, IPC$ from unusual hosts — lateral movement indicator.",
     "mitre": "T1021.002",
     "category": "Lateral Movement",
-    "platform": ["windows"],
-    "event_ids": [5140, 5145],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      5140,
+      5145
+    ],
     "log_source": "Windows Security",
     "confidence": 82,
     "author": "FortiSIEM"
   },
   "win_pass_the_hash": {
+    "internal_id": "win_pass_the_hash",
     "id": "win_pass_the_hash",
     "name": "Pass-the-Hash Indicator (4624 Type 3 + NTLM)",
     "enabled": true,
@@ -521,13 +776,18 @@
     "description": "Network logon (Type 3) using NTLM authentication where source IP != target IP and account is not domain-joined. Event 4624 with AuthPkg=NTLM.",
     "mitre": "T1550.002",
     "category": "Lateral Movement",
-    "platform": ["windows"],
-    "event_ids": [4624],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4624
+    ],
     "log_source": "Windows Security",
     "confidence": 85,
     "author": "FortiSIEM"
   },
   "win_kerberoasting": {
+    "internal_id": "win_kerberoasting",
     "id": "win_kerberoasting",
     "name": "Kerberoasting — TGS Request Spike (4769)",
     "enabled": true,
@@ -539,13 +799,18 @@
     "description": "Spike in Kerberos TGS requests for service accounts with RC4 encryption (etype 0x17/0x18). Event 4769. Classic Kerberoasting indicator.",
     "mitre": "T1558.003",
     "category": "Credential Access",
-    "platform": ["windows"],
-    "event_ids": [4769],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4769
+    ],
     "log_source": "Windows Security",
     "confidence": 90,
     "author": "FortiSIEM"
   },
   "win_golden_ticket": {
+    "internal_id": "win_golden_ticket",
     "id": "win_golden_ticket",
     "name": "Golden/Silver Ticket Indicator (4768/4769 anomaly)",
     "enabled": true,
@@ -555,13 +820,19 @@
     "description": "Kerberos TGT requested for a non-existent account, or ticket lifetime exceeds policy maximum. Event 4768. Indicates forged Kerberos ticket.",
     "mitre": "T1558.001",
     "category": "Credential Access",
-    "platform": ["windows"],
-    "event_ids": [4768, 4769],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4768,
+      4769
+    ],
     "log_source": "Windows Security",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "win_dcsync": {
+    "internal_id": "win_dcsync",
     "id": "win_dcsync",
     "name": "DCSync Attack (4662)",
     "enabled": true,
@@ -571,13 +842,18 @@
     "description": "Directory replication requested by non-DC source. Event 4662 with Object=DS-Replication-Get-Changes-All. Used by Mimikatz dcsync and similar tools.",
     "mitre": "T1003.006",
     "category": "Credential Access",
-    "platform": ["windows"],
-    "event_ids": [4662],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4662
+    ],
     "log_source": "Windows Security",
     "confidence": 96,
     "author": "FortiSIEM"
   },
   "win_lateral_psexec": {
+    "internal_id": "win_lateral_psexec",
     "id": "win_lateral_psexec",
     "name": "PsExec / Remote Service Execution",
     "enabled": true,
@@ -587,13 +863,20 @@
     "description": "Service PSEXESVC installed (7045/4697) combined with admin share access (5145). Indicates PsExec-style lateral movement.",
     "mitre": "T1021.002",
     "category": "Lateral Movement",
-    "platform": ["windows"],
-    "event_ids": [4697, 7045, 5145],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4697,
+      7045,
+      5145
+    ],
     "log_source": "Windows Security / System",
     "confidence": 92,
     "author": "FortiSIEM"
   },
   "win_shadow_copy_delete": {
+    "internal_id": "win_shadow_copy_delete",
     "id": "win_shadow_copy_delete",
     "name": "Shadow Copy / Backup Deleted (524/4904)",
     "enabled": true,
@@ -603,13 +886,19 @@
     "description": "Volume shadow copies deleted via vssadmin or wmic. Event 524 (Backup) or process creation with 'vssadmin delete shadows'. Ransomware indicator.",
     "mitre": "T1490",
     "category": "Impact",
-    "platform": ["windows"],
-    "event_ids": [524, 4904],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      524,
+      4904
+    ],
     "log_source": "Windows Security / Application",
     "confidence": 97,
     "author": "FortiSIEM"
   },
   "win_ransomware_file_ext": {
+    "internal_id": "win_ransomware_file_ext",
     "id": "win_ransomware_file_ext",
     "name": "Mass File Rename / Ransomware File Pattern",
     "enabled": true,
@@ -621,30 +910,47 @@
     "description": "High volume of file rename/write operations detected in short window. Event 4663 + 4660. Combined with known ransomware extension patterns.",
     "mitre": "T1486",
     "category": "Impact",
-    "platform": ["windows"],
-    "event_ids": [4663, 4660],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4663,
+      4660
+    ],
     "log_source": "Windows Security",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "win_sysmon_injection": {
+    "internal_id": "win_sysmon_injection",
     "id": "win_sysmon_injection",
     "name": "Process Injection Detected (Sysmon 8/10)",
     "enabled": true,
     "severity": "critical",
-    "exclude_users": ["SYSTEM"],
+    "exclude_users": [
+      "SYSTEM"
+    ],
     "exclude_hosts": [],
-    "exclude_processes": ["MsMpEng.exe","csrss.exe"],
+    "exclude_processes": [
+      "MsMpEng.exe",
+      "csrss.exe"
+    ],
     "description": "CreateRemoteThread (Sysmon Event 8) or process access with PROCESS_VM_WRITE (Event 10). Common process injection indicators.",
     "mitre": "T1055",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [8, 10],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      8,
+      10
+    ],
     "log_source": "Sysmon",
     "confidence": 90,
     "author": "FortiSIEM"
   },
   "win_dns_query_suspicious": {
+    "internal_id": "win_dns_query_suspicious",
     "id": "win_dns_query_suspicious",
     "name": "Suspicious DNS Query (Sysmon 22)",
     "enabled": true,
@@ -654,13 +960,18 @@
     "description": "DNS query to known DGA pattern, excessive subdomain length, or high-entropy domain. Sysmon Event 22. Indicates C2 beaconing or DNS tunneling.",
     "mitre": "T1071.004",
     "category": "Command and Control",
-    "platform": ["windows"],
-    "event_ids": [22],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      22
+    ],
     "log_source": "Sysmon",
     "confidence": 80,
     "author": "FortiSIEM"
   },
   "win_network_connection": {
+    "internal_id": "win_network_connection",
     "id": "win_network_connection",
     "name": "Outbound Connection on Unusual Port (Sysmon 3)",
     "enabled": true,
@@ -670,13 +981,18 @@
     "description": "Process initiates outbound TCP connection on non-standard port (not 80/443/53). Sysmon Event 3. Investigate binaries connecting on port 4444, 1337, 8080 etc.",
     "mitre": "T1071.001",
     "category": "Command and Control",
-    "platform": ["windows"],
-    "event_ids": [3],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      3
+    ],
     "log_source": "Sysmon",
     "confidence": 72,
     "author": "FortiSIEM"
   },
   "win_file_drop_temp": {
+    "internal_id": "win_file_drop_temp",
     "id": "win_file_drop_temp",
     "name": "Executable Dropped in Temp/AppData (Sysmon 11)",
     "enabled": true,
@@ -686,13 +1002,18 @@
     "description": "New executable (.exe, .dll, .bat, .ps1) created in %TEMP%, %APPDATA%, or %ProgramData%. Sysmon Event 11. Common dropper/staging area.",
     "mitre": "T1027",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [11],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      11
+    ],
     "log_source": "Sysmon",
     "confidence": 82,
     "author": "FortiSIEM"
   },
   "win_dllhijack": {
+    "internal_id": "win_dllhijack",
     "id": "win_dllhijack",
     "name": "DLL Loaded from Unusual Path (Sysmon 7)",
     "enabled": true,
@@ -702,13 +1023,18 @@
     "description": "ImageLoad event for DLL not signed by Microsoft from user-writable path. Sysmon Event 7. Indicates DLL hijacking or side-loading.",
     "mitre": "T1574.001",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [7],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      7
+    ],
     "log_source": "Sysmon",
     "confidence": 80,
     "author": "FortiSIEM"
   },
   "win_pipe_create": {
+    "internal_id": "win_pipe_create",
     "id": "win_pipe_create",
     "name": "Named Pipe Created by Non-Standard Process (Sysmon 17)",
     "enabled": true,
@@ -718,13 +1044,19 @@
     "description": "Named pipe created with names matching known C2/post-exploitation frameworks (\\\\MSSE-*, \\\\status_*, Cobalt Strike default pipes). Sysmon Event 17.",
     "mitre": "T1090",
     "category": "Command and Control",
-    "platform": ["windows"],
-    "event_ids": [17, 18],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      17,
+      18
+    ],
     "log_source": "Sysmon",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "win_domain_recon": {
+    "internal_id": "win_domain_recon",
     "id": "win_domain_recon",
     "name": "Active Directory Enumeration (4661)",
     "enabled": true,
@@ -736,13 +1068,18 @@
     "description": "High volume of directory service object access. Event 4661 on SAM or LDAP queries. Typical of BloodHound/ADRecon reconnaissance.",
     "mitre": "T1069.002",
     "category": "Discovery",
-    "platform": ["windows"],
-    "event_ids": [4661],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4661
+    ],
     "log_source": "Windows Security",
     "confidence": 85,
     "author": "FortiSIEM"
   },
   "win_net_recon": {
+    "internal_id": "win_net_recon",
     "id": "win_net_recon",
     "name": "Network Reconnaissance Commands",
     "enabled": true,
@@ -752,13 +1089,18 @@
     "description": "Execution of net.exe/net1.exe, nltest, ping, arp -a, ipconfig, whoami, systeminfo for enumeration. Event 4688. Multiple in short window indicates automated recon.",
     "mitre": "T1016",
     "category": "Discovery",
-    "platform": ["windows"],
-    "event_ids": [4688],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4688
+    ],
     "log_source": "Windows Security",
     "confidence": 75,
     "author": "FortiSIEM"
   },
   "win_bits_abuse": {
+    "internal_id": "win_bits_abuse",
     "id": "win_bits_abuse",
     "name": "BITS Job Used for Download (Microsoft-Windows-Bits-Client 3/59/60)",
     "enabled": true,
@@ -768,13 +1110,20 @@
     "description": "BITS transfer job created to download from external URL. Events 3, 59, 60 from Microsoft-Windows-Bits-Client. Used for stealthy malware staging.",
     "mitre": "T1197",
     "category": "Defense Evasion",
-    "platform": ["windows"],
-    "event_ids": [3, 59, 60],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      3,
+      59,
+      60
+    ],
     "log_source": "Microsoft-Windows-Bits-Client/Operational",
     "confidence": 83,
     "author": "FortiSIEM"
   },
   "win_certutil_download": {
+    "internal_id": "win_certutil_download",
     "id": "win_certutil_download",
     "name": "CertUtil Used as Download Tool (4688)",
     "enabled": true,
@@ -784,13 +1133,18 @@
     "description": "certutil.exe invoked with -urlcache -split -f flags to download files. Event 4688. LOLBin abuse to bypass application control.",
     "mitre": "T1105",
     "category": "Command and Control",
-    "platform": ["windows"],
-    "event_ids": [4688],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4688
+    ],
     "log_source": "Windows Security",
     "confidence": 90,
     "author": "FortiSIEM"
   },
   "win_mshta_wscript": {
+    "internal_id": "win_mshta_wscript",
     "id": "win_mshta_wscript",
     "name": "MSHTA / WScript / CScript Execution",
     "enabled": true,
@@ -800,13 +1154,18 @@
     "description": "mshta.exe, wscript.exe, or cscript.exe launched from unexpected parent (Office app, browser, cmd). Event 4688. Fileless malware or phishing initial access.",
     "mitre": "T1059.005",
     "category": "Execution",
-    "platform": ["windows"],
-    "event_ids": [4688],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4688
+    ],
     "log_source": "Windows Security",
     "confidence": 87,
     "author": "FortiSIEM"
   },
   "win_office_macro": {
+    "internal_id": "win_office_macro",
     "id": "win_office_macro",
     "name": "Office Application Spawning Shell (4688)",
     "enabled": true,
@@ -816,13 +1175,18 @@
     "description": "Word/Excel/PowerPoint/Outlook spawns cmd.exe, powershell.exe, or wscript.exe. Event 4688. Classic macro-based malware delivery.",
     "mitre": "T1566.001",
     "category": "Initial Access",
-    "platform": ["windows"],
-    "event_ids": [4688],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4688
+    ],
     "log_source": "Windows Security",
     "confidence": 95,
     "author": "FortiSIEM"
   },
   "win_uac_bypass": {
+    "internal_id": "win_uac_bypass",
     "id": "win_uac_bypass",
     "name": "UAC Bypass Attempt",
     "enabled": true,
@@ -832,14 +1196,19 @@
     "description": "Known UAC bypass techniques: eventvwr.exe/fodhelper.exe spawning unexpected child, or high-integrity process launched without elevation prompt. Events 4688 + 4672.",
     "mitre": "T1548.002",
     "category": "Privilege Escalation",
-    "platform": ["windows"],
-    "event_ids": [4688, 4672],
+    "platform": [
+      "windows"
+    ],
+    "event_ids": [
+      4688,
+      4672
+    ],
     "log_source": "Windows Security",
     "confidence": 90,
     "author": "FortiSIEM"
   },
-
   "lnx_ssh_bruteforce": {
+    "internal_id": "lnx_ssh_bruteforce",
     "id": "lnx_ssh_bruteforce",
     "name": "Linux SSH Brute Force (syslog)",
     "enabled": true,
@@ -852,13 +1221,16 @@
     "description": "Multiple sshd 'Failed password' or 'Invalid user' messages from same source IP within window. Detected via /var/log/auth.log or /var/log/secure.",
     "mitre": "T1110.001",
     "category": "Authentication",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "syslog/sshd",
     "confidence": 92,
     "author": "FortiSIEM"
   },
   "lnx_root_login": {
+    "internal_id": "lnx_root_login",
     "id": "lnx_root_login",
     "name": "Direct Root SSH Login",
     "enabled": true,
@@ -867,13 +1239,16 @@
     "description": "Direct root login via SSH (Accepted password/publickey for root). PermitRootLogin should be 'no'. Any success is high-priority.",
     "mitre": "T1078.001",
     "category": "Authentication",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "syslog/sshd",
     "confidence": 90,
     "author": "FortiSIEM"
   },
   "lnx_sudo_nopasswd": {
+    "internal_id": "lnx_sudo_nopasswd",
     "id": "lnx_sudo_nopasswd",
     "name": "Sudo NOPASSWD Entry or sudoers Modification",
     "enabled": true,
@@ -883,13 +1258,16 @@
     "description": "sudoers file modified (inotify/auditd rule on /etc/sudoers, /etc/sudoers.d). NOPASSWD entries or ALL=(ALL) grants are critical persistence/PrivEsc paths.",
     "mitre": "T1548.003",
     "category": "Privilege Escalation",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 94,
     "author": "FortiSIEM"
   },
   "lnx_cron_modification": {
+    "internal_id": "lnx_cron_modification",
     "id": "lnx_cron_modification",
     "name": "Cron Job Added or Modified",
     "enabled": true,
@@ -899,13 +1277,16 @@
     "description": "Write to /etc/cron*, /var/spool/cron/*, or crontab -e by non-root user. Detected via auditd -w /etc/cron.d -p wa or syslog CRON entries. Persistence mechanism.",
     "mitre": "T1053.003",
     "category": "Persistence",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "syslog/cron / auditd",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "lnx_suid_binary": {
+    "internal_id": "lnx_suid_binary",
     "id": "lnx_suid_binary",
     "name": "SUID/SGID Bit Set on Executable",
     "enabled": true,
@@ -915,29 +1296,37 @@
     "description": "chmod +s executed on binary, or auditd detects SETUID syscall on non-standard binary. Attackers set SUID on /bin/bash or custom backdoor for persistent PrivEsc.",
     "mitre": "T1548.001",
     "category": "Privilege Escalation",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 93,
     "author": "FortiSIEM"
   },
   "lnx_passwd_shadow_access": {
+    "internal_id": "lnx_passwd_shadow_access",
     "id": "lnx_passwd_shadow_access",
     "name": "Shadow/Passwd File Accessed (auditd)",
     "enabled": true,
     "severity": "critical",
-    "exclude_users": ["root"],
+    "exclude_users": [
+      "root"
+    ],
     "exclude_hosts": [],
     "description": "Read/write to /etc/shadow or /etc/passwd by non-privileged process. Auditd rule: -w /etc/shadow -p rwa. Credential theft or account manipulation.",
     "mitre": "T1003.008",
     "category": "Credential Access",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 95,
     "author": "FortiSIEM"
   },
   "lnx_ptrace_injection": {
+    "internal_id": "lnx_ptrace_injection",
     "id": "lnx_ptrace_injection",
     "name": "ptrace Process Injection",
     "enabled": true,
@@ -947,13 +1336,16 @@
     "description": "ptrace() syscall used by non-debugger process. Auditd syscall=ptrace. Used for process injection, credential theft from memory, and evasion.",
     "mitre": "T1055.008",
     "category": "Defense Evasion",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 90,
     "author": "FortiSIEM"
   },
   "lnx_kernel_module": {
+    "internal_id": "lnx_kernel_module",
     "id": "lnx_kernel_module",
     "name": "Kernel Module Loaded (insmod/modprobe)",
     "enabled": true,
@@ -963,13 +1355,16 @@
     "description": "Kernel module loaded via insmod/modprobe outside normal boot. Auditd module_load or syslog 'kernel: [module]'. Rootkit installation indicator.",
     "mitre": "T1547.006",
     "category": "Persistence",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "syslog/kernel / auditd",
     "confidence": 93,
     "author": "FortiSIEM"
   },
   "lnx_reverse_shell": {
+    "internal_id": "lnx_reverse_shell",
     "id": "lnx_reverse_shell",
     "name": "Reverse Shell Pattern Detected",
     "enabled": true,
@@ -979,13 +1374,16 @@
     "description": "Process spawned with bash -i, /bin/bash -c 'exec ... /dev/tcp/', nc -e, or python -c socket.connect patterns in cmdline. auditd execve or process accounting.",
     "mitre": "T1059.004",
     "category": "Execution",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 92,
     "author": "FortiSIEM"
   },
   "lnx_file_deletion": {
+    "internal_id": "lnx_file_deletion",
     "id": "lnx_deletion",
     "name": "Log File Deletion / Tampering",
     "enabled": true,
@@ -995,13 +1393,16 @@
     "description": "Deletion or truncation of /var/log/* files outside logrotate schedule. auditd -w /var/log -p wa. Attacker covering tracks after compromise.",
     "mitre": "T1070.002",
     "category": "Defense Evasion",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 88,
     "author": "FortiSIEM"
   },
   "lnx_ssh_key_add": {
+    "internal_id": "lnx_ssh_key_add",
     "id": "lnx_ssh_key_add",
     "name": "SSH Authorized Key Added",
     "enabled": true,
@@ -1011,13 +1412,16 @@
     "description": "Write to ~/.ssh/authorized_keys or /etc/ssh/authorized_keys. auditd -w /home -p wa + filter. Attacker adding persistent SSH backdoor key.",
     "mitre": "T1098.004",
     "category": "Persistence",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 96,
     "author": "FortiSIEM"
   },
   "lnx_rc_profile": {
+    "internal_id": "lnx_rc_profile",
     "id": "lnx_rc_profile",
     "name": "Shell Profile / RC File Modified",
     "enabled": true,
@@ -1027,29 +1431,37 @@
     "description": "Write to /etc/profile, /etc/bashrc, ~/.bashrc, ~/.bash_profile, ~/.zshrc. Backdoor injected into user login shell. auditd or inotifywait.",
     "mitre": "T1546.004",
     "category": "Persistence",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 87,
     "author": "FortiSIEM"
   },
   "lnx_ld_preload": {
+    "internal_id": "lnx_ld_preload",
     "id": "lnx_ld_preload",
     "name": "LD_PRELOAD / LD_LIBRARY_PATH Manipulation",
     "enabled": true,
     "severity": "critical",
-    "exclude_users": ["root"],
+    "exclude_users": [
+      "root"
+    ],
     "exclude_hosts": [],
     "description": "LD_PRELOAD environment variable set on process invocation, or /etc/ld.so.preload written to. Enables hijacking of shared library calls — rootkit/backdoor technique.",
     "mitre": "T1574.006",
     "category": "Defense Evasion",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 94,
     "author": "FortiSIEM"
   },
   "lnx_network_scan": {
+    "internal_id": "lnx_network_scan",
     "id": "lnx_network_scan",
     "name": "Internal Network Scan Detected",
     "enabled": true,
@@ -1061,13 +1473,16 @@
     "description": "Single host sending TCP SYN to 50+ distinct destination IPs/ports within 1 minute. Detected via netflow or auditd connect syscalls. Internal reconnaissance.",
     "mitre": "T1046",
     "category": "Discovery",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd / netflow",
     "confidence": 85,
     "author": "FortiSIEM"
   },
   "lnx_container_escape": {
+    "internal_id": "lnx_container_escape",
     "id": "lnx_container_escape",
     "name": "Container Escape Indicator",
     "enabled": true,
@@ -1077,13 +1492,16 @@
     "description": "Process inside container accesses /proc/1/environ, mounts host filesystem, or runs nsenter/chroot targeting PID 1. Docker privileged container abuse.",
     "mitre": "T1611",
     "category": "Privilege Escalation",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd / container runtime",
     "confidence": 90,
     "author": "FortiSIEM"
   },
   "lnx_coredump_abuse": {
+    "internal_id": "lnx_coredump_abuse",
     "id": "lnx_coredump_abuse",
     "name": "Core Dump / /proc/mem Credential Access",
     "enabled": true,
@@ -1093,14 +1511,16 @@
     "description": "Access to /proc/<pid>/mem or use of gcore/gdb to dump process memory. Used to extract credentials from sshd, sudo, web browsers.",
     "mitre": "T1003",
     "category": "Credential Access",
-    "platform": ["linux"],
+    "platform": [
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "auditd",
     "confidence": 88,
     "author": "FortiSIEM"
   },
-
   "net_c2_beacon": {
+    "internal_id": "net_c2_beacon",
     "id": "net_c2_beacon",
     "name": "C2 Beacon Pattern (Periodic Outbound)",
     "enabled": true,
@@ -1112,13 +1532,17 @@
     "description": "Regular periodic outbound connections to same external IP at consistent interval. Detected via jitter analysis on netflow. Indicates C2 beacon (Cobalt Strike, Metasploit).",
     "mitre": "T1071.001",
     "category": "Command and Control",
-    "platform": ["windows","linux"],
+    "platform": [
+      "windows",
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "netflow / firewall",
     "confidence": 78,
     "author": "FortiSIEM"
   },
   "net_dns_tunneling": {
+    "internal_id": "net_dns_tunneling",
     "id": "net_dns_tunneling",
     "name": "DNS Tunneling — High Entropy / Long Subdomains",
     "enabled": true,
@@ -1127,13 +1551,17 @@
     "description": "DNS queries with subdomain length > 52 chars, high Shannon entropy, or >100 DNS queries/min to same apex domain. DNS tunneling for C2 or exfiltration.",
     "mitre": "T1071.004",
     "category": "Command and Control",
-    "platform": ["windows","linux"],
+    "platform": [
+      "windows",
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "DNS logs / Sysmon 22",
     "confidence": 82,
     "author": "FortiSIEM"
   },
   "net_large_upload": {
+    "internal_id": "net_large_upload",
     "id": "net_large_upload",
     "name": "Large Data Exfiltration (>100MB Outbound)",
     "enabled": true,
@@ -1143,13 +1571,17 @@
     "description": "Single outbound flow >100MB to external IP, or cumulative >500MB/hr from single host. Firewall/netflow. Possible data exfiltration.",
     "mitre": "T1048",
     "category": "Exfiltration",
-    "platform": ["windows","linux"],
+    "platform": [
+      "windows",
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "firewall / netflow",
     "confidence": 80,
     "author": "FortiSIEM"
   },
   "net_tor_exit": {
+    "internal_id": "net_tor_exit",
     "id": "net_tor_exit",
     "name": "Connection to Tor Exit Node",
     "enabled": true,
@@ -1158,13 +1590,17 @@
     "description": "Outbound connection to known Tor exit node IP or port 9001/9050/9150. Threat intel correlation. Indicates attempt to anonymize C2 or data exfiltration.",
     "mitre": "T1090.003",
     "category": "Command and Control",
-    "platform": ["windows","linux"],
+    "platform": [
+      "windows",
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "firewall / threat intel",
     "confidence": 85,
     "author": "FortiSIEM"
   },
   "net_known_malicious_ip": {
+    "internal_id": "net_known_malicious_ip",
     "id": "net_known_malicious_ip",
     "name": "Connection to Known Malicious IP (Threat Intel)",
     "enabled": true,
@@ -1173,7 +1609,10 @@
     "description": "Any inbound or outbound connection matching threat intelligence IOC feed (malicious IP, C2 server, bulletproof hosting). Cross-referenced with Threat Intel view.",
     "mitre": "T1071",
     "category": "Command and Control",
-    "platform": ["windows","linux"],
+    "platform": [
+      "windows",
+      "linux"
+    ],
     "event_ids": [],
     "log_source": "firewall / IDS / threat intel",
     "confidence": 92,

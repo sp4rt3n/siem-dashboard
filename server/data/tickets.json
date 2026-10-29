@@ -1,0 +1,290 @@
+[
+  {
+    "id": "TKT-0005",
+    "title": "Sudo Privilege Escalation",
+    "description": "Incident ID : INC-20261028-0002\nRule        : Privilege Escalation Via Sudo\nSeverity    : HIGH\nHost        : lotusdev\nDetected    : 10/28/2026, 10:56:22 AM\nStatus      : resolved\n\nThis ticket was raised automatically from the Incidents tab.",
+    "status": "closed",
+    "priority": "high",
+    "category": "security",
+    "assignee": "Nipun Dinudaya",
+    "created_by": "Analyst",
+    "incident_id": "INC-20261028-0002",
+    "tags": [],
+    "created_at": 1793182804387,
+    "updated_at": 1793182849018,
+    "resolved_at": null,
+    "closed_at": 1793182849018,
+    "sla_deadline": 1793211604387,
+    "escalation_tier": 1,
+    "escalated_to": "L3 Security Engineer",
+    "escalation_reason": "Escalated",
+    "resolution": "true_positive",
+    "resolution_notes": "Fixed",
+    "comments": [
+      {
+        "id": "c0",
+        "type": "created",
+        "author": "Analyst",
+        "text": "Ticket created from incident INC-20261028-0002.",
+        "ts": 1793182804387
+      },
+      {
+        "id": "c1793182811586",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from open → in_progress.",
+        "ts": 1793182811586
+      },
+      {
+        "id": "c1793182821092",
+        "type": "assignment",
+        "author": "Analyst",
+        "text": "Assigned to Nipun Dinudaya (was: Nipun Dinudaya).",
+        "ts": 1793182821092
+      },
+      {
+        "id": "c1793182839459",
+        "type": "escalation",
+        "author": "Analyst",
+        "text": "Escalated to Tier 1 (L3 Security Engineer). Reason: Escalated.",
+        "ts": 1793182839459
+      },
+      {
+        "id": "c1793182849018",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from escalated → closed.",
+        "ts": 1793182849018
+      }
+    ]
+  },
+  {
+    "id": "TKT-0004",
+    "title": "Sudo Privilege Escalation",
+    "description": "Incident ID : INC-20261028-0002\nRule        : Privilege Escalation Via Sudo\nSeverity    : HIGH\nHost        : lotusdev\nDetected    : 10/28/2026, 10:56:22 AM\nStatus      : resolved\n\nThis ticket was raised automatically from the Incidents tab.",
+    "status": "closed",
+    "priority": "high",
+    "category": "security",
+    "assignee": "",
+    "created_by": "Analyst",
+    "incident_id": "INC-20261028-0002",
+    "tags": [],
+    "created_at": 1793182665689,
+    "updated_at": 1793182705481,
+    "resolved_at": 1793182693074,
+    "closed_at": 1793182705481,
+    "sla_deadline": 1793211465689,
+    "escalation_tier": 0,
+    "escalated_to": "",
+    "escalation_reason": "",
+    "resolution": "true_positive",
+    "resolution_notes": "Resolved",
+    "comments": [
+      {
+        "id": "c0",
+        "type": "created",
+        "author": "Analyst",
+        "text": "Ticket created from incident INC-20261028-0002.",
+        "ts": 1793182665689
+      },
+      {
+        "id": "c1793182676096",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from open → in_progress.",
+        "ts": 1793182676096
+      },
+      {
+        "id": "c1793182678994",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from in_progress → investigating.",
+        "ts": 1793182678994
+      },
+      {
+        "id": "c1793182693074",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from investigating → resolved.",
+        "ts": 1793182693074
+      },
+      {
+        "id": "c1793182705481",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from resolved → closed.",
+        "ts": 1793182705481
+      }
+    ]
+  },
+  {
+    "id": "TKT-0003",
+    "title": "Error Flood in Container: cloudflared",
+    "description": "Incident ID : INC-20261028-0003\nRule        : Error Flood in Container: cloudflared\nSeverity    : MEDIUM\nHost        : lotusdev\nDetected    : 10/28/2026, 10:57:13 AM\nStatus      : resolved\n\nThis ticket was raised automatically from the Incidents tab.",
+    "status": "closed",
+    "priority": "medium",
+    "category": "security",
+    "assignee": "Nipun Dinudaya",
+    "created_by": "Analyst",
+    "incident_id": "INC-20261028-0003",
+    "tags": [],
+    "created_at": 1793182496716,
+    "updated_at": 1793182609206,
+    "resolved_at": null,
+    "closed_at": 1793182609206,
+    "sla_deadline": 1793268896716,
+    "escalation_tier": 0,
+    "escalated_to": "",
+    "escalation_reason": "",
+    "resolution": "true_positive",
+    "resolution_notes": "Error fixed",
+    "comments": [
+      {
+        "id": "c0",
+        "type": "created",
+        "author": "Analyst",
+        "text": "Ticket created from incident INC-20261028-0003.",
+        "ts": 1793182496716
+      },
+      {
+        "id": "c1793182552691",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from open → in_progress.",
+        "ts": 1793182552691
+      },
+      {
+        "id": "c1793182579417",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from in_progress → investigating.",
+        "ts": 1793182579417
+      },
+      {
+        "id": "c1793182609206",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from investigating → closed.",
+        "ts": 1793182609206
+      }
+    ]
+  },
+  {
+    "id": "TKT-0002",
+    "title": "Privilege Activity: root(uid=0) on lotusdev",
+    "description": "Incident ID : INC-20261027-0001\nRule        : Privilege Activity: root(uid=0) on lotusdev\nSeverity    : HIGH\nHost        : lotusdev\nUser        : root(uid=0)\nDetected    : 10/27/2026, 2:57:45 PM\nStatus      : open\n\nThis ticket was raised automatically from the Incidents tab.",
+    "status": "closed",
+    "priority": "high",
+    "category": "security",
+    "assignee": "Nipun Dinudaya",
+    "created_by": "Analyst",
+    "incident_id": "INC-20261027-0001",
+    "tags": [],
+    "created_at": 1793093390250,
+    "updated_at": 1793181745662,
+    "resolved_at": 1793181728833,
+    "closed_at": 1793181745662,
+    "sla_deadline": 1793122190250,
+    "escalation_tier": 1,
+    "escalated_to": "Incident Response Team",
+    "escalation_reason": "Investigated and It was testing one..",
+    "resolution": "true_positive",
+    "resolution_notes": "Testing Execution.",
+    "comments": [
+      {
+        "id": "c0",
+        "type": "created",
+        "author": "Analyst",
+        "text": "Ticket created from incident INC-20261027-0001.",
+        "ts": 1793093390250
+      },
+      {
+        "id": "c1793093427211",
+        "type": "escalation",
+        "author": "Analyst",
+        "text": "Escalated to Tier 1 (Incident Response Team). Reason: Investigated and It was testing one...",
+        "ts": 1793093427211
+      },
+      {
+        "id": "c1793181728834",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from escalated → resolved.",
+        "ts": 1793181728833
+      },
+      {
+        "id": "c1793181745662",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from resolved → closed.",
+        "ts": 1793181745662
+      }
+    ]
+  },
+  {
+    "id": "TKT-0001",
+    "title": "SSH Brute Force",
+    "description": "Incident ID : INC-20261027-0001\nRule        : Multiple Failed Logins From Same Source\nSeverity    : CRITICAL\nSource IP   : 100.124.117.36\nHost        : lotusdev\nUser        : lotus_dev\nDetected    : 10/27/2026, 12:22:04 PM\nStatus      : resolved\n\nThis ticket was raised automatically from the Incidents tab.",
+    "status": "closed",
+    "priority": "critical",
+    "category": "security",
+    "assignee": "Nipun Dinudaya",
+    "created_by": "Analyst",
+    "incident_id": "INC-20261027-0001",
+    "tags": [],
+    "created_at": 1793085117573,
+    "updated_at": 1793182255808,
+    "resolved_at": 1793182212540,
+    "closed_at": 1793182255808,
+    "sla_deadline": 1793099517573,
+    "escalation_tier": 1,
+    "escalated_to": "L2 Security Analyst",
+    "escalation_reason": "Testing Attack",
+    "resolution": "true_positive",
+    "resolution_notes": "This execution is for testing.",
+    "comments": [
+      {
+        "id": "c0",
+        "type": "created",
+        "author": "Analyst",
+        "text": "Ticket created from incident INC-20261027-0001.",
+        "ts": 1793085117573
+      },
+      {
+        "id": "c1793085134500",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from open → in_progress.",
+        "ts": 1793085134499
+      },
+      {
+        "id": "c1793089813688",
+        "type": "escalation",
+        "author": "Analyst",
+        "text": "Escalated to Tier 1 (L2 Security Analyst). Reason: Testing Attack.",
+        "ts": 1793089813688
+      },
+      {
+        "id": "c1793089872373",
+        "type": "comment",
+        "author": "Analyst",
+        "text": "Testing Attack.",
+        "ts": 1793089872373
+      },
+      {
+        "id": "c1793182212540",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from escalated → resolved.",
+        "ts": 1793182212540
+      },
+      {
+        "id": "c1793182255808",
+        "type": "status_change",
+        "author": "Analyst",
+        "text": "Status changed from resolved → closed.",
+        "ts": 1793182255808
+      }
+    ]
+  }
+]

@@ -299,6 +299,52 @@ const RULE_DEFAULTS = {
     phCat:       'System',
     phSub:       'Application',
   },
+  fw_port_scan: {
+    id:          'PH_RULE_NET_4001',
+    internal_id: 'fw_port_scan',
+    name:        'Firewall Port Scan Detected',
+    enabled:     true,
+    threshold:   10,
+    window_ms:   60000,
+    severity:    'high',
+    exclude_ips: [], exclude_hosts: [],
+    description: 'Fires when the same source IP probes 10+ unique destination ports within 60 seconds (all blocked by firewall). Indicates reconnaissance/port scan.',
+    mitre:       'T1046',
+    mitre_tactic:'Discovery',
+    category:    'Network/Firewall',
+    phCat:       'Network',
+    phSub:       'Firewall',
+  },
+  fw_block_flood: {
+    id:          'PH_RULE_NET_4002',
+    internal_id: 'fw_block_flood',
+    name:        'Firewall Block Flood (DoS Indicator)',
+    enabled:     true,
+    threshold:   30,
+    window_ms:   60000,
+    severity:    'high',
+    exclude_ips: [], exclude_hosts: [],
+    description: 'Fires when the same source IP is blocked 30+ times in 60 seconds. Indicates denial-of-service attempt or aggressive scanning.',
+    mitre:       'T1498',
+    mitre_tactic:'Impact',
+    category:    'Network/Firewall',
+    phCat:       'Network',
+    phSub:       'Firewall',
+  },
+  fw_ips_threat: {
+    id:          'PH_RULE_NET_4003',
+    internal_id: 'fw_ips_threat',
+    name:        'Firewall IPS/UTM Threat Detected',
+    enabled:     true,
+    severity:    'high',
+    exclude_ips: [], exclude_hosts: [],
+    description: 'Fires when the firewall IPS or UTM engine detects a known exploit, intrusion attempt, or malware. Includes antivirus and IPS signature matches.',
+    mitre:       'T1190',
+    mitre_tactic:'Initial Access',
+    category:    'Network/Firewall',
+    phCat:       'Network',
+    phSub:       'Firewall',
+  },
 };
 
 let RULES = JSON.parse(JSON.stringify(RULE_DEFAULTS));
@@ -435,6 +481,15 @@ function _phCategory(event_type, process) {
     'System Log':                  { phCat: 'System',    phSub: 'Application' },
     'System Event':                { phCat: 'System',    phSub: 'Application' },
     'System Warning':              { phCat: 'System',    phSub: 'Application' },
+    // Firewall
+    'Firewall Block':              { phCat: 'Network',    phSub: 'Firewall' },
+    'Firewall Allow':              { phCat: 'Network',    phSub: 'Firewall' },
+    'Firewall Audit':              { phCat: 'Network',    phSub: 'Firewall' },
+    'Firewall Event':              { phCat: 'Network',    phSub: 'Firewall' },
+    // Scheduled Tasks
+    'Cron Job Executed':           { phCat: 'System',     phSub: 'Scheduler' },
+    'Cron Session Start':          { phCat: 'System',     phSub: 'Scheduler' },
+    'Cron Event':                  { phCat: 'System',     phSub: 'Scheduler' },
     // Compliance / Audit
     'Compliance Event':            { phCat: 'Compliance', phSub: 'Audit' },
   };
@@ -453,9 +508,13 @@ function buildSSHEvent(ts, host, process, pid, message, raw, cfg) {
   if (/warning|warn/.test(lmsg))                                   severity = 'medium';
   if (/denied|blocked|refused|unauthorized|intrusion/.test(lmsg)) severity = 'high';
   if (/accepted publickey|password.*accepted|session opened/.test(lmsg)) severity = 'low';
+  // Package installs at runtime are a persistence indicator — medium by default
+  if (/status installed/i.test(msg) || /apt.*install|dpkg.*install/i.test(msg)) severity = 'medium';
   if (proc === 'kernel' && /error|oops|panic/.test(lmsg))         severity = 'critical';
   if (proc === 'kernel' && /apparmor.*denied/i.test(lmsg))        severity = 'high';
   if (proc === 'fail2ban' && /ban/i.test(lmsg))                   severity = 'high';
+  if (/ufw block/i.test(lmsg))                                    severity = 'medium';
+  if (/ufw block/i.test(lmsg) && /dpt=(?:22|23|3389|5900|4444|1433|3306)\b/i.test(msg)) severity = 'high';
   // Docker crash/restart is high severity
   if ((proc === 'dockerd' || proc === 'containerd') && /restart|shim disconnect|cleaning up dead/i.test(lmsg)) severity = 'high';
   if ((proc === 'dockerd' || proc === 'containerd') && /error|fail|panic/i.test(lmsg)) severity = 'high';
@@ -489,13 +548,37 @@ function buildSSHEvent(ts, host, process, pid, message, raw, cfg) {
   }
   // Systemd docker-scope / docker-netns mounts (from systemd about docker)
   else if (proc === 'systemd' && /docker/i.test(msg))             event_type = 'Docker Event';
+  // dpkg — package install / remove (persistence vector)
+  else if (/^dpkg$/.test(proc) || /dpkg\[/i.test(msg) || /status installed|status half-conf|trigproc|install |remove /i.test(msg)) {
+    if (/status installed/i.test(msg))                            event_type = 'Package Installed';
+    else if (/remove|purge/i.test(msg))                           event_type = 'Package Removed';
+    else                                                           event_type = 'Package Event';
+  }
+  // apt / apt-get
+  else if (/^apt[\s\[]|^apt-get/i.test(proc) || /apt.*install|apt.*upgrade/i.test(msg))
+                                                                   event_type = 'Package Installed';
   // Kernel
   else if (proc === 'kernel') {
-    if (/apparmor.*denied/i.test(msg))                            event_type = 'AppArmor Denial';
+    if (/apparmor.*denied/i.test(msg)) {
+      event_type = 'AppArmor Denial';
+    }
     else if (/oom.kill|out of memory/i.test(lmsg))                event_type = 'OOM Kill';
     else if (/segfault/i.test(lmsg))                              event_type = 'Segfault';
     else if (/audit/i.test(msg))                                  event_type = 'Audit Event';
     else                                                           event_type = 'Kernel Event';
+  }
+  // UFW firewall events
+  else if (/\[UFW /i.test(msg) || proc === 'kernel' && /UFW/i.test(msg)) {
+    if (/UFW BLOCK/i.test(msg))                                    event_type = 'Firewall Block';
+    else if (/UFW ALLOW/i.test(msg))                               event_type = 'Firewall Allow';
+    else if (/UFW AUDIT/i.test(msg))                               event_type = 'Firewall Audit';
+    else                                                           event_type = 'Firewall Event';
+  }
+  // Cron job execution
+  else if (/^cron$/i.test(proc) || /\bcron\b/i.test(proc)) {
+    if (/CMD/i.test(msg))                                          event_type = 'Cron Job Executed';
+    else if (/session opened/i.test(msg))                          event_type = 'Cron Session Start';
+    else                                                           event_type = 'Cron Event';
   }
   else if (/sshd|sshd-session/i.test(proc))                       event_type = 'SSH Event';
   else if (proc === 'tailscaled')                                  event_type = 'Network Event';
@@ -514,6 +597,32 @@ function buildSSHEvent(ts, host, process, pid, message, raw, cfg) {
   // FortiSIEM phEventCategory / phSubCategory mapping
   const { phCat, phSub } = _phCategory(event_type, proc);
 
+    // Enrich AppArmor denials with structured fields extracted from kernel audit format
+  let finalMessage = msg;
+  if (event_type === 'AppArmor Denial') {
+    const aaOp      = (msg.match(/operation="([^"]+)"/i)  || [])[1] || '';
+    const aaProfile = (msg.match(/profile="([^"]+)"/i)    || [])[1] || '';
+    const aaFile    = (msg.match(/\bname="([^"]+)"/i)     || [])[1] || '';
+    const aaComm    = (msg.match(/\bcomm="([^"]+)"/i)     || [])[1] || '';
+    if (aaFile || aaProfile) {
+      finalMessage = `AppArmor DENIED — profile:"${aaProfile}" op:"${aaOp}" file:"${aaFile}" proc:"${aaComm}"`;
+    }
+  }
+
+  // Enrich UFW firewall events with structured fields
+  if (event_type === 'Firewall Block' || event_type === 'Firewall Allow') {
+    const ufwSrc  = (msg.match(/SRC=([\d.]+)/i)  || [])[1] || '';
+    const ufwDst  = (msg.match(/DST=([\d.]+)/i)  || [])[1] || '';
+    const ufwSpt  = (msg.match(/SPT=(\d+)/i)     || [])[1] || '';
+    const ufwDpt  = (msg.match(/DPT=(\d+)/i)     || [])[1] || '';
+    const ufwProto= (msg.match(/PROTO=(\S+)/i)   || [])[1] || '';
+    const ufwIn   = (msg.match(/IN=(\S+)/i)      || [])[1] || '';
+    if (ufwSrc || ufwDst) {
+      if (ufwSrc) source_ip = ufwSrc;
+      finalMessage = `UFW ${event_type === 'Firewall Block' ? 'BLOCK' : 'ALLOW'} ${ufwProto} ${ufwSrc}:${ufwSpt} → ${ufwDst}:${ufwDpt} in:${ufwIn}`;
+    }
+  }
+
   return {
     id:            makeEvtId(),
     timestamp:     new Date(ts).toISOString(),
@@ -525,7 +634,7 @@ function buildSSHEvent(ts, host, process, pid, message, raw, cfg) {
     event_type,
     phEventCategory: phCat,
     phSubCategory:   phSub,
-    message:       msg,
+    message:       finalMessage,
     source_ip,
     user,
     log_source:    `ssh:${cfg.user}@${cfg.host}`,
@@ -546,7 +655,7 @@ function startSSHCollector(cfg) {
   // 2. If docker enabled: also stream all container logs + docker events
   const syslogCmd = [
     'journalctl -f -o short-iso --no-pager 2>/dev/null',
-    `tail -F ${(cfg.log_files || ['/var/log/syslog','/var/log/auth.log','/var/log/kern.log','/var/log/fail2ban.log']).join(' ')} 2>/dev/null`,
+    `tail -F ${(cfg.log_files || ['/var/log/syslog','/var/log/auth.log','/var/log/kern.log','/var/log/fail2ban.log','/var/log/dpkg.log','/var/log/ufw.log','/var/log/cron.log']).join(' ')} 2>/dev/null`,
   ].join(' || ');
 
   const dockerCmd = cfg.docker_enabled !== false ? `
@@ -561,17 +670,27 @@ function startSSHCollector(cfg) {
   const fullScript = dockerCmd ? `${dockerCmd}\n${syslogCmd}` : syslogCmd;
   const remoteCmd = `echo ${Buffer.from(fullScript).toString('base64')} | base64 -d | bash`;
 
-  const proc = spawn('ssh', [
+  // Resolve identity key: use collector's configured key_path, or
+  // fall back to the default user key so the spawn works without an SSH agent.
+  const defaultKey = path.join(require('os').homedir(), '.ssh', 'id_ed25519');
+  const identityFile = cfg.key_path || (require('fs').existsSync(defaultKey) ? defaultKey : null);
+
+  const sshArgs = [
     '-o', 'StrictHostKeyChecking=no',
     '-o', 'BatchMode=yes',
-    '-o', 'ConnectTimeout=15',
-    '-o', 'TCPKeepAlive=yes',        // OS-level TCP keepalive
-    '-o', 'ServerAliveInterval=55',  // send SSH keepalive every 55s (server ClientAliveInterval=60)
-    '-o', 'ServerAliveCountMax=3',   // tolerate 3 missed replies (~165s) before dropping
+    '-o', 'ConnectTimeout=10',
+    '-o', 'TCPKeepAlive=yes',
+    '-o', 'ServerAliveInterval=20',
+    '-o', 'ServerAliveCountMax=3',
     '-o', 'ExitOnForwardFailure=yes',
-    `${cfg.user}@${cfg.host}`,
-    remoteCmd,
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  ];
+  if (identityFile) sshArgs.push('-i', identityFile);
+  sshArgs.push(`${cfg.user}@${cfg.host}`, remoteCmd);
+
+  const proc = spawn('ssh', sshArgs, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK || '' },
+  });
 
   let buf = '';
   let linesIn = 0;
@@ -603,11 +722,12 @@ function startSSHCollector(cfg) {
   proc.on('close', code => {
     cfg.status = 'disconnected';
     sshProcs.delete(cfg.id);
-    log.warn(`[SSH:${cfg.id}] exited (${code}), reconnecting in 15s`);
+    log.warn(`[SSH:${cfg.id}] exited (${code}), retrying in 60s`);
     const t = setTimeout(() => {
+      sshProcs.delete(cfg.id); // clear timer entry so startSSHCollector guard passes
       const still = sshCollectors.find(c => c.id === cfg.id);
       if (still && still.enabled !== false) startSSHCollector(still);
-    }, 15000);
+    }, 60000);
     sshProcs.set(cfg.id, { proc: null, reconnTimer: t });
   });
 
@@ -675,6 +795,26 @@ function todayStr() {
 function eventsFile(date = todayStr())    { return path.join(DATA_DIR, `events-${date}.jsonl`); }
 function alertsFile(date = todayStr())    { return path.join(DATA_DIR, `alerts-${date}.jsonl`); }
 function incidentsFile(date = todayStr()) { return path.join(DATA_DIR, `incidents-${date}.jsonl`); }
+
+// ── Incident status overrides (survives restarts) ─────────────────────────────
+// Stores mutable fields that change after an incident is created.
+// JSONL files are append-only so status changes must be persisted separately.
+const INC_OVERRIDES_FILE = path.join(DATA_DIR, 'incident_overrides.json');
+let incOverrides = {}; // { [incidentId]: { status, notes, assigned_to, false_positive, fp_reason, updated_at } }
+
+function loadIncOverrides() {
+  try { incOverrides = JSON.parse(fs.readFileSync(INC_OVERRIDES_FILE, 'utf8')); } catch { incOverrides = {}; }
+}
+function saveIncOverrides() {
+  try { fs.writeFileSync(INC_OVERRIDES_FILE, JSON.stringify(incOverrides, null, 2)); } catch {}
+}
+function applyIncOverride(inc) {
+  const ov = incOverrides[inc.id];
+  if (ov) Object.assign(inc, ov);
+  return inc;
+}
+loadIncOverrides();
+
 // ── Ticket Storage ────────────────────────────────────────────────────────────
 const ticketsFile = path.join(DATA_DIR, 'tickets.json');
 let ticketStore   = [];
@@ -888,6 +1028,418 @@ function parseSyslog(raw) {
     tags:            classified.tags || [],
     created_at:      Date.now(),
   };
+}
+
+// ── Firewall Sources Registry ────────────────────────────────────────────────
+const FW_SOURCES_FILE = path.join(DATA_DIR, 'firewall_sources.json');
+let fwSources = [];  // [{id, ip, name, type, enabled, added_at}]
+
+function loadFwSources() {
+  try { fwSources = JSON.parse(fs.readFileSync(FW_SOURCES_FILE, 'utf8')); } catch { fwSources = []; }
+}
+function saveFwSources() {
+  try { fs.writeFileSync(FW_SOURCES_FILE, JSON.stringify(fwSources, null, 2)); } catch {}
+}
+loadFwSources();
+
+// Resolve sender IP → registered firewall name (fallback = IP itself)
+function fwDeviceName(senderIp) {
+  const s = fwSources.find(f => f.enabled !== false && f.ip === senderIp);
+  return s ? s.name : senderIp;
+}
+
+// ── Firewall Syslog Parsers ───────────────────────────────────────────────────
+// kv() extracts key=value OR key="value" from FortiGate/FortiOS log lines
+function kv(str) {
+  const out = {};
+  const re  = /(\w+)=(?:"([^"]*)"|(\S+))/g;
+  let m;
+  while ((m = re.exec(str)) !== null) out[m[1]] = m[2] !== undefined ? m[2] : m[3];
+  return out;
+}
+
+const FW_SEV_MAP = { emergency:'critical', alert:'critical', critical:'critical',
+                     error:'high', warning:'medium', notice:'low',
+                     information:'info', debug:'info', info:'info' };
+
+// ── FortiGate (FortiOS) log parser ───────────────────────────────────────────
+// FortiGate sends: date=YYYY-MM-DD time=HH:MM:SS devname="X" type="traffic" ...
+function parseFortiGate(raw, senderIp) {
+  // Must contain FortiOS-specific keys
+  if (!/\btype=(?:")?(?:traffic|utm|event|system)/.test(raw)) return null;
+
+  // Strip RFC3164/5424 prefix if present
+  const body = raw.replace(/^<\d+>(?:1\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+)?/, '')
+                   .replace(/^<\d+>\w{3}\s+\d+\s+\d+:\d+:\d+\s+\S+\s+/, '');
+
+  const f    = kv(body);
+  const type = f.type || 'event';
+  const sub  = f.subtype || '';
+
+  // Timestamp
+  let ts = new Date().toISOString();
+  if (f.date && f.time) {
+    try { ts = new Date(`${f.date}T${f.time}`).toISOString(); } catch {}
+  } else if (f.eventtime) {
+    try { ts = new Date(parseInt(f.eventtime) * 1000).toISOString(); } catch {}
+  }
+
+  const devName   = f.devname || fwDeviceName(senderIp);
+  const srcIp     = f.srcip   || f.remip  || '';
+  const dstIp     = f.dstip   || '';
+  const srcPort   = f.srcport || '';
+  const dstPort   = f.dstport || '';
+  const action    = f.action  || f.status || '';
+  const proto     = f.proto   || f.service || '';
+  const user      = f.user    || f.unauthuser || '';
+  const policy    = f.policyid || '';
+  const intf      = f.srcintf  || f.devid || '';
+
+  // Classify event_type
+  let event_type = 'Firewall Event';
+  let severity   = 'info';
+  let mitre      = '';
+  let tags       = ['firewall'];
+
+  if (type === 'traffic') {
+    const blocked = /deny|block/i.test(action);
+    event_type = blocked ? 'Firewall Block' : 'Firewall Allow';
+    severity   = blocked ? 'medium' : 'info';
+    // Sensitive destination ports
+    const sensitivePorts = new Set(['22','23','3389','5900','4444','1433','3306','1521','6379','27017']);
+    if (blocked && sensitivePorts.has(String(dstPort))) { severity = 'high'; mitre = 'T1190'; }
+    tags = ['firewall', 'traffic', sub];
+  } else if (type === 'utm') {
+    const sev = (f.severity || f.level || 'info').toLowerCase();
+    severity   = FW_SEV_MAP[sev] || 'medium';
+    if (sub === 'ips') {
+      event_type = 'IPS Threat Detected';
+      mitre      = 'T1190';
+      tags       = ['firewall', 'ips', 'utm'];
+    } else if (sub === 'webfilter') {
+      event_type = 'Web Filter Block';
+      tags       = ['firewall', 'webfilter'];
+    } else if (sub === 'antivirus') {
+      event_type = 'Antivirus Alert';
+      severity   = 'high';
+      mitre      = 'T1566';
+      tags       = ['firewall', 'av'];
+    } else if (sub === 'app-ctrl') {
+      event_type = 'Application Control';
+      tags       = ['firewall', 'appcrl'];
+    } else {
+      event_type = 'UTM Event';
+      tags       = ['firewall', 'utm', sub];
+    }
+  } else if (type === 'event') {
+    if (sub === 'vpn') {
+      const failed = /auth-failed|tunnel-down/i.test(f.action || f.msg || '');
+      event_type = failed ? 'VPN Authentication Failure' : 'VPN Event';
+      severity   = failed ? 'high' : 'low';
+      tags       = ['firewall', 'vpn'];
+    } else if (sub === 'system') {
+      event_type = 'Firewall System Event';
+      severity   = FW_SEV_MAP[(f.level||'info').toLowerCase()] || 'info';
+      tags       = ['firewall', 'system'];
+    } else if (sub === 'user') {
+      event_type = /logon|login/i.test(f.action||'') ? 'Firewall Admin Login' : 'Firewall User Event';
+      severity   = 'medium';
+      tags       = ['firewall', 'user'];
+    } else {
+      event_type = 'Firewall Event';
+      tags       = ['firewall', 'event', sub];
+    }
+  } else if (type === 'system') {
+    event_type = 'Firewall System Event';
+    severity   = FW_SEV_MAP[(f.level||'info').toLowerCase()] || 'info';
+    tags       = ['firewall', 'system'];
+  }
+
+  const { phCat, phSub } = _phCategory(event_type, 'firewall');
+
+  // Build human-readable message
+  let message = '';
+  if (type === 'traffic') {
+    message = `${action.toUpperCase()} ${proto} ${srcIp}:${srcPort} → ${dstIp}:${dstPort}`;
+    if (f.service)  message += ` [${f.service}]`;
+    if (policy)     message += ` policy=${policy}`;
+  } else if (type === 'utm') {
+    message = `[${(sub||'utm').toUpperCase()}] ${f.attack||f.url||f.filename||f.app||'threat'} | src=${srcIp} dst=${dstIp} action=${action}`;
+  } else if (type === 'event') {
+    message = f.msg || `${sub} event: ${f.action||''} user=${user} src=${srcIp}`;
+  } else {
+    message = f.msg || body.slice(0, 300);
+  }
+
+  return {
+    id:               makeEvtId(),
+    timestamp:        ts,
+    severity,
+    event_type,
+    phEventCategory:  phCat,
+    phSubCategory:    phSub,
+    host:             devName,
+    process:          'firewall',
+    pid:              '',
+    user,
+    source_ip:        srcIp,
+    dst_ip:           dstIp,
+    dst_port:         dstPort,
+    src_port:         srcPort,
+    protocol:         proto,
+    fw_action:        action,
+    fw_policy:        policy,
+    fw_interface:     intf,
+    fw_type:          type,
+    fw_subtype:       sub,
+    message:          message.trim().slice(0, 512),
+    raw_log:          raw.slice(0, 1024),
+    log_source:       `fw-syslog:${senderIp}`,
+    collector_id:     'fw-syslog',
+    tags,
+    mitre,
+    created_at:       Date.now(),
+  };
+}
+
+// ── pfSense / OPNsense filterlog parser ──────────────────────────────────────
+// Format: <PRI>timestamp host filterlog: CSV,...
+function parsePfSense(raw) {
+  const m = raw.match(/filterlog:\s*(.+)$/i);
+  if (!m) return null;
+  const parts = m[1].split(',');
+  if (parts.length < 18) return null;
+
+  const action  = parts[6] === 'pass' ? 'accept' : 'block';
+  const dir     = parts[7];   // in/out
+  const proto   = parts[16] || parts[8] || '';
+  const srcIp   = parts[18]  || '';
+  const dstIp   = parts[19]  || '';
+  const srcPort = parts[20]  || '';
+  const dstPort = parts[21]  || '';
+  const intf    = parts[4]   || '';
+
+  const blocked  = action === 'block';
+  const sensitivePorts = new Set(['22','23','3389','5900','4444','1433','3306']);
+  const severity = blocked ? (sensitivePorts.has(String(dstPort)) ? 'high' : 'medium') : 'info';
+  const event_type = blocked ? 'Firewall Block' : 'Firewall Allow';
+  const { phCat, phSub } = _phCategory(event_type, 'pfsense');
+
+  // Pull host from syslog prefix
+  const hm = raw.match(/^(?:<\d+>)?(?:\w{3}\s+\d+\s+[\d:]+)\s+(\S+)\s+filterlog/i);
+  const host = hm ? hm[1] : 'pfsense';
+
+  return {
+    id: makeEvtId(),
+    timestamp:       new Date().toISOString(),
+    severity,
+    event_type,
+    phEventCategory: phCat,
+    phSubCategory:   phSub,
+    host,
+    process:         'filterlog',
+    pid:             '',
+    user:            '',
+    source_ip:       srcIp,
+    dst_ip:          dstIp,
+    dst_port:        dstPort,
+    src_port:        srcPort,
+    protocol:        proto,
+    fw_action:       action,
+    fw_interface:    intf,
+    fw_direction:    dir,
+    fw_type:         'traffic',
+    fw_subtype:      'forward',
+    message:         `pfSense ${action.toUpperCase()} ${proto} ${srcIp}:${srcPort} → ${dstIp}:${dstPort} [${intf}]`,
+    raw_log:         raw.slice(0, 1024),
+    log_source:      'fw-syslog:pfsense',
+    collector_id:    'fw-syslog',
+    tags:            ['firewall', 'pfsense', 'traffic'],
+    mitre:           blocked ? 'T1190' : '',
+    created_at:      Date.now(),
+  };
+}
+
+// ── Cisco ASA / FTD parser ────────────────────────────────────────────────────
+// Format: %ASA-level-msgnum: message
+function parseCiscoASA(raw) {
+  const m = raw.match(/%ASA-(\d)-(\d{6,7}):\s*(.+)$/i)
+           || raw.match(/%FTD-(\d)-(\d{6,7}):\s*(.+)$/i);
+  if (!m) return null;
+
+  const level   = parseInt(m[1]);
+  const msgid   = m[2];
+  const msg     = m[3];
+  const severity = SYSLOG_SEV[level] || 'info';
+
+  // Extract src/dst from Cisco ASA built/teardown messages
+  const connM = msg.match(/(\d+\.\d+\.\d+\.\d+)\/(\d+).*?(\d+\.\d+\.\d+\.\d+)\/(\d+)/);
+  const srcIp  = connM ? connM[1] : '';
+  const srcPort= connM ? connM[2] : '';
+  const dstIp  = connM ? connM[3] : '';
+  const dstPort= connM ? connM[4] : '';
+
+  let event_type = 'Firewall Event';
+  // Common Cisco ASA message IDs
+  if (/^1060(10|20|23|30)$/.test(msgid)) event_type = 'Firewall Block';      // denied
+  else if (/^1060(00|01|02|15)$/.test(msgid)) event_type = 'Firewall Allow'; // built connection
+  else if (/^7100(01)$/.test(msgid)) event_type = 'IPS Threat Detected';
+  else if (/^7130(16|17)$/.test(msgid)) event_type = 'Antivirus Alert';
+  else if (/^7131(01)$/.test(msgid)) event_type = 'Web Filter Block';
+  else if (msg.match(/deny|block/i)) event_type = 'Firewall Block';
+  else if (msg.match(/permit|allow|built/i)) event_type = 'Firewall Allow';
+
+  const { phCat, phSub } = _phCategory(event_type, 'cisco-asa');
+  const hm = raw.match(/^(?:<\d+>)?(?:\w{3}\s+\d+\s+[\d:]+)\s+(\S+)\s+/);
+  const host = hm ? hm[1] : 'cisco-asa';
+
+  return {
+    id: makeEvtId(),
+    timestamp:       new Date().toISOString(),
+    severity,
+    event_type,
+    phEventCategory: phCat,
+    phSubCategory:   phSub,
+    host,
+    process:         'asa',
+    pid:             '',
+    user:            '',
+    source_ip:       srcIp,
+    dst_ip:          dstIp,
+    dst_port:        dstPort,
+    src_port:        srcPort,
+    protocol:        '',
+    fw_action:       event_type.includes('Block') ? 'deny' : 'allow',
+    fw_type:         'traffic',
+    fw_subtype:      msgid,
+    message:         `[ASA-${level}-${msgid}] ${msg.slice(0, 300)}`,
+    raw_log:         raw.slice(0, 1024),
+    log_source:      'fw-syslog:cisco-asa',
+    collector_id:    'fw-syslog',
+    tags:            ['firewall', 'cisco', 'asa'],
+    mitre:           '',
+    created_at:      Date.now(),
+  };
+}
+
+// ── Master firewall syslog dispatcher ────────────────────────────────────────
+// Called with raw syslog line + optional sender IP from UDP
+function parseFirewallSyslog(raw, senderIp = '') {
+  // 1. FortiGate (has type=traffic/utm/event key)
+  const fg = parseFortiGate(raw, senderIp);
+  if (fg) return fg;
+
+  // 2. pfSense filterlog
+  if (/filterlog:/i.test(raw)) {
+    const pf = parsePfSense(raw);
+    if (pf) return pf;
+  }
+
+  // 3. Cisco ASA / FTD
+  if (/%(?:ASA|FTD)-\d-\d{6}/i.test(raw)) {
+    const ca = parseCiscoASA(raw);
+    if (ca) return ca;
+  }
+
+  // 4. Check-Point / Palo Alto / generic kv firewall
+  if (/action=(?:drop|deny|accept|allow|permit)\b/i.test(raw) && /src=/i.test(raw)) {
+    const f = kv(raw);
+    const action    = f.action || f.rule_action || 'unknown';
+    const blocked   = /drop|deny|block/i.test(action);
+    const srcIp     = f.src || f.srcip || f.from || '';
+    const dstIp     = f.dst || f.dstip || f.to   || '';
+    const dstPort   = f.dport || f.dst_port || '';
+    const proto     = f.proto || f.protocol || '';
+    const sensitivePorts = new Set(['22','23','3389','5900','4444','1433','3306']);
+    const severity  = blocked ? (sensitivePorts.has(String(dstPort)) ? 'high':'medium') : 'info';
+    const event_type= blocked ? 'Firewall Block' : 'Firewall Allow';
+    const { phCat, phSub } = _phCategory(event_type, 'firewall');
+    const hm = raw.match(/^(?:<\d+>)?(?:\w{3}\s+\d+\s+[\d:]+)\s+(\S+)\s/);
+    const host = f.hostname || f.devname || (hm ? hm[1] : fwDeviceName(senderIp));
+
+    return {
+      id: makeEvtId(),
+      timestamp:       new Date().toISOString(),
+      severity, event_type,
+      phEventCategory: phCat, phSubCategory: phSub,
+      host,  process: 'firewall', pid: '', user: f.user || '',
+      source_ip: srcIp, dst_ip: dstIp, dst_port: dstPort, src_port: f.sport || '',
+      protocol: proto, fw_action: action, fw_type: 'traffic', fw_subtype: '',
+      message: `${action.toUpperCase()} ${proto} ${srcIp} → ${dstIp}:${dstPort}`,
+      raw_log: raw.slice(0,1024), log_source: `fw-syslog:${senderIp}`,
+      collector_id: 'fw-syslog', tags: ['firewall'], mitre: blocked ? 'T1190':'',
+      created_at: Date.now(),
+    };
+  }
+
+  return null; // not recognised as a firewall format
+}
+
+// ── Firewall correlation windows ──────────────────────────────────────────────
+// Port-scan: track unique dst ports per src IP (60-second window)
+const fwPortScanWindow = new Map(); // srcIp → { ports: Set, timestamps: [] }
+// Block flood: track block timestamps per src IP (60-second window)
+const fwBlockWindow    = new Map(); // srcIp → [timestamps]
+
+function correlateFwEvent(ev) {
+  if (!ev || !ev.source_ip || !ev.fw_action) return null;
+
+  const srcIp = ev.source_ip;
+  const now   = Date.now();
+  const WINDOW = 60000;
+
+  // ── FW_RULE_NET_4001: Port Scan Detection ─────────────────────────────────
+  if (ev.fw_action && /deny|block|drop/i.test(ev.fw_action) && ev.dst_port) {
+    const entry = fwPortScanWindow.get(srcIp) || { ports: new Set(), timestamps: [] };
+    entry.ports.add(ev.dst_port);
+    entry.timestamps.push(now);
+    // Prune timestamps older than window
+    entry.timestamps = entry.timestamps.filter(t => now - t < WINDOW);
+    // Prune ports that don't correspond to recent timestamps (rough approximation)
+    if (entry.timestamps.length === 0) entry.ports.clear();
+    fwPortScanWindow.set(srcIp, entry);
+
+    if (entry.ports.size >= 10 && entry.timestamps.length >= 10) {
+      const rule = RULES.fw_port_scan;
+      if (rule && rule.enabled !== false && !isSuppressed(rule.id, ev.host, '')) {
+        // Clear window to avoid repeat alert every event
+        entry.ports.clear(); entry.timestamps = [];
+        return createAlert('fw_port_scan', rule.name, 'high',
+          `[${rule.id}] Port scan detected: ${srcIp} probed ${entry.ports.size || '10+'} ports in 60s on ${ev.host}`,
+          srcIp, '', ev.host, 'T1046', ev.id);
+      }
+    }
+  }
+
+  // ── FW_RULE_NET_4002: Block Flood (DoS indicator) ─────────────────────────
+  if (/deny|block|drop/i.test(ev.fw_action || '')) {
+    const ts = fwBlockWindow.get(srcIp) || [];
+    ts.push(now);
+    const recent = ts.filter(t => now - t < WINDOW);
+    fwBlockWindow.set(srcIp, recent);
+
+    if (recent.length === 30) {
+      const rule = RULES.fw_block_flood;
+      if (rule && rule.enabled !== false && !isSuppressed(rule.id, ev.host, '')) {
+        return createAlert('fw_block_flood', rule.name, 'high',
+          `[${rule.id}] Block flood: ${srcIp} blocked ${recent.length}× in 60s on ${ev.host} — possible DoS`,
+          srcIp, '', ev.host, 'T1498', ev.id);
+      }
+    }
+  }
+
+  // ── FW_RULE_NET_4003: IPS / UTM Threat ───────────────────────────────────
+  if (ev.event_type === 'IPS Threat Detected' || ev.event_type === 'Antivirus Alert') {
+    const rule = RULES.fw_ips_threat;
+    if (rule && rule.enabled !== false && !isSuppressed(rule.id, ev.host, '')) {
+      const sev = ev.severity === 'critical' ? 'critical' : 'high';
+      return createAlert('fw_ips_threat', rule.name, sev,
+        `[${rule.id}] ${ev.event_type} from ${srcIp} → ${ev.dst_ip || '?'} on ${ev.host}: ${ev.message}`,
+        srcIp, ev.user || '', ev.host, 'T1190', ev.id);
+    }
+  }
+
+  return null;
 }
 
 // ── CTI (Cyber Threat Intelligence) Engine ───────────────────────────────────
@@ -2429,8 +2981,32 @@ const httpServer = http.createServer(async (req, res) => {
     const severity = p.get('severity') || '';
     const search   = (p.get('search') || '').toLowerCase();
     const incHost = (p.get('host') || '').toLowerCase();
+    const incCat  = (p.get('category') || '').toLowerCase();
     const fpOnly  = p.get('fp') === 'true';
-    let all = [...incidentRing].reverse();
+    const fromMs  = p.get('from') ? new Date(p.get('from')).getTime() : null;
+    const toMs    = p.get('to')   ? new Date(p.get('to')).getTime()   : null;
+
+    // Load from retention days if time range extends beyond today's ring
+    let all;
+    if (fromMs && fromMs < Date.now() - 86400000) {
+      all = [];
+      for (const date of lastNDates(CONFIG.retention_days)) {
+        if (fromMs && date < new Date(fromMs).toISOString().slice(0,10)) continue;
+        if (toMs   && date > new Date(toMs).toISOString().slice(0,10))   continue;
+        const dayInc = date === todayStr()
+          ? [...incidentRing]
+          : readDayFile(incidentsFile(date)).map(applyIncOverride);
+        all = all.concat(dayInc);
+      }
+      all = all.filter((v,i,a) => a.findIndex(x=>x.id===v.id)===i); // dedupe
+      all.sort((a,b) => (b.created_at||0) - (a.created_at||0));
+    } else {
+      all = [...incidentRing].reverse();
+    }
+
+    // Time range filter
+    if (fromMs) all = all.filter(i => (i.created_at || new Date(i.timestamp).getTime()) >= fromMs);
+    if (toMs)   all = all.filter(i => (i.created_at || new Date(i.timestamp).getTime()) <= toMs);
     // By default exclude false_positive incidents; show only when fp=true
     if (fpOnly) {
       all = all.filter(i => i.status === 'false_positive' || i.false_positive === true);
@@ -2454,10 +3030,12 @@ const httpServer = http.createServer(async (req, res) => {
       if (status) all = all.filter(i => i.status === status);
     }
     if (severity) all = all.filter(i => i.severity === severity);
+    if (incCat)   all = all.filter(i => (i.category||'').toLowerCase().includes(incCat));
     if (incHost)  all = all.filter(i => (i.host||'').toLowerCase().includes(incHost) || (i.container||'').toLowerCase().includes(incHost));
     if (search)   all = all.filter(i =>
-      i.title.toLowerCase().includes(search) ||
-      i.description.toLowerCase().includes(search) ||
+      (i.title||'').toLowerCase().includes(search) ||
+      (i.description||'').toLowerCase().includes(search) ||
+      (i.rule_id||'').toLowerCase().includes(search) ||
       (i.host||'').toLowerCase().includes(search) ||
       (i.container||'').toLowerCase().includes(search)
     );
@@ -2536,6 +3114,17 @@ const httpServer = http.createServer(async (req, res) => {
     // Restoring from FP: clear FP flags
     if (body.false_positive === false) { inc.false_positive = false; inc.fp_reason = ''; inc.fp_rule = ''; }
     inc.updated_at = Date.now();
+    // Persist mutable fields so status survives server restart
+    incOverrides[id] = {
+      status:        inc.status,
+      severity:      inc.severity,
+      notes:         inc.notes,
+      assigned_to:   inc.assigned_to,
+      false_positive:inc.false_positive,
+      fp_reason:     inc.fp_reason,
+      updated_at:    inc.updated_at,
+    };
+    saveIncOverrides();
     res.writeHead(200, headers);
     res.end(JSON.stringify({ ok:true, incident: inc })); return;
   }
@@ -2741,7 +3330,8 @@ const httpServer = http.createServer(async (req, res) => {
       host:           body.host,
       user:           body.user,
       hostname:       body.hostname || body.host,
-      log_files:      body.log_files || ['/var/log/syslog','/var/log/auth.log','/var/log/kern.log','/var/log/fail2ban.log'],
+      key_path:       body.key_path || null,
+      log_files:      body.log_files || ['/var/log/syslog','/var/log/auth.log','/var/log/kern.log','/var/log/fail2ban.log','/var/log/dpkg.log','/var/log/ufw.log','/var/log/cron.log'],
       docker_enabled: body.docker_enabled !== false,
       enabled:        true,
       status:         'pending',
@@ -3020,7 +3610,10 @@ const httpServer = http.createServer(async (req, res) => {
     if (body.status && body.status !== t.status) {
       t.status = body.status;
       if (body.status === 'resolved' && !t.resolved_at) t.resolved_at = now;
-      if (body.status === 'closed')                      t.closed_at   = now;
+      if (body.status === 'closed') {
+        t.closed_at   = now;
+        if (!t.resolved_at) t.resolved_at = now; // direct close without resolve step
+      }
       if (body.status === 'open' || body.status === 'in_progress') {
         t.resolved_at = null; t.closed_at = null;
       }
@@ -3068,6 +3661,31 @@ const httpServer = http.createServer(async (req, res) => {
 
     t.updated_at = now;
     saveTickets();
+
+    // ── Sync linked incident status ───────────────────────────────────────────
+    // When a ticket is resolved or closed, push that status back to the incident
+    if (t.incident_id && ['resolved','closed'].includes(t.status)) {
+      const linkedInc = incidentRing.find(i => i.id === t.incident_id);
+      if (linkedInc && !['false_positive'].includes(linkedInc.status)) {
+        linkedInc.status     = t.status;
+        linkedInc.updated_at = now;
+        incOverrides[t.incident_id] = { ...incOverrides[t.incident_id], status: t.status, updated_at: now };
+        saveIncOverrides();
+        wsBroadcast({ type: 'incident_update', payload: linkedInc, ts: now });
+      }
+    }
+    // When a ticket is reopened, reopen the incident too
+    if (t.incident_id && ['open','in_progress'].includes(t.status)) {
+      const linkedInc = incidentRing.find(i => i.id === t.incident_id);
+      if (linkedInc && ['resolved','closed'].includes(linkedInc.status)) {
+        linkedInc.status     = 'open';
+        linkedInc.updated_at = now;
+        incOverrides[t.incident_id] = { ...incOverrides[t.incident_id], status: 'open', updated_at: now };
+        saveIncOverrides();
+        wsBroadcast({ type: 'incident_update', payload: linkedInc, ts: now });
+      }
+    }
+
     wsBroadcast({ type: 'ticket_update', payload: t });
     res.writeHead(200, headers); res.end(JSON.stringify(t)); return;
   }
@@ -3124,6 +3742,76 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
+  // ── Firewall Sources CRUD ─────────────────────────────────────────────────
+  // GET /api/firewall-sources
+  if (req.method === 'GET' && url === '/api/firewall-sources') {
+    res.writeHead(200, headers);
+    res.end(JSON.stringify({ sources: fwSources }));
+    return;
+  }
+
+  // POST /api/firewall-sources
+  if (req.method === 'POST' && url === '/api/firewall-sources') {
+    let body = '';
+    req.on('data', c => { body += c; });
+    req.on('end', () => {
+      try {
+        const d = JSON.parse(body);
+        if (!d.ip) { res.writeHead(400, headers); res.end(JSON.stringify({ error:'ip required' })); return; }
+        // Prevent duplicate IPs
+        if (fwSources.find(f => f.ip === d.ip)) {
+          res.writeHead(409, headers);
+          res.end(JSON.stringify({ error:'IP already registered' }));
+          return;
+        }
+        const entry = {
+          id:       'fw-' + Date.now().toString(36),
+          ip:       d.ip.trim(),
+          name:     (d.name || d.ip).trim(),
+          type:     d.type || 'fortigate',
+          enabled:  d.enabled !== false,
+          added_at: new Date().toISOString(),
+        };
+        fwSources.push(entry);
+        saveFwSources();
+        res.writeHead(201, headers);
+        res.end(JSON.stringify({ ok: true, source: entry }));
+      } catch { res.writeHead(400, headers); res.end(JSON.stringify({ error:'Invalid JSON' })); }
+    });
+    return;
+  }
+
+  // PUT /api/firewall-sources/:id
+  if (req.method === 'PUT' && url.startsWith('/api/firewall-sources/')) {
+    const fwId = url.split('/')[3];
+    let body = '';
+    req.on('data', c => { body += c; });
+    req.on('end', () => {
+      try {
+        const d   = JSON.parse(body);
+        const idx = fwSources.findIndex(f => f.id === fwId);
+        if (idx === -1) { res.writeHead(404, headers); res.end(JSON.stringify({ error:'Not found' })); return; }
+        fwSources[idx] = { ...fwSources[idx], ...d, id: fwId };
+        saveFwSources();
+        res.writeHead(200, headers);
+        res.end(JSON.stringify({ ok: true, source: fwSources[idx] }));
+      } catch { res.writeHead(400, headers); res.end(JSON.stringify({ error:'Invalid JSON' })); }
+    });
+    return;
+  }
+
+  // DELETE /api/firewall-sources/:id
+  if (req.method === 'DELETE' && url.startsWith('/api/firewall-sources/')) {
+    const fwId = url.split('/')[3];
+    const idx  = fwSources.findIndex(f => f.id === fwId);
+    if (idx === -1) { res.writeHead(404, headers); res.end(JSON.stringify({ error:'Not found' })); return; }
+    fwSources.splice(idx, 1);
+    saveFwSources();
+    res.writeHead(200, headers);
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
   res.writeHead(404, headers);
   res.end(JSON.stringify({ error:'Not found' }));
 });
@@ -3162,6 +3850,7 @@ const tcpClients = new Map();
 
 const tcpServer = net.createServer(socket => {
   tcpClients.set(socket, '');
+  const tcpSenderIp = socket.remoteAddress || '';
 
   socket.on('data', chunk => {
     let buf = (tcpClients.get(socket) || '') + chunk.toString('utf8', 0, Math.min(chunk.length, 65536));
@@ -3171,7 +3860,16 @@ const tcpServer = net.createServer(socket => {
       const line = buf.slice(0, nl).replace(/\r$/, '').trim();
       buf = buf.slice(nl + 1);
       if (line.length > 3) {
-        try { ingestEvent(parseSyslog(line)); } catch(e) { log.warn('Parse error:', e.message); }
+        try {
+          const fwEv = parseFirewallSyslog(line, tcpSenderIp);
+          if (fwEv) {
+            ingestEvent(fwEv);
+            const alert = correlateFwEvent(fwEv);
+            if (alert) ingestEvent(alert);
+          } else {
+            ingestEvent(parseSyslog(line));
+          }
+        } catch(e) { log.warn('Parse error:', e.message); }
       }
       count++;
     }
@@ -3186,10 +3884,21 @@ const tcpServer = net.createServer(socket => {
 // ── Syslog UDP server ─────────────────────────────────────────────────────────
 const udpServer = dgram.createSocket('udp4');
 
-udpServer.on('message', (msg) => {
-  const line = msg.toString('utf8', 0, Math.min(msg.length, 65536)).trim();
+udpServer.on('message', (msg, rinfo) => {
+  const line     = msg.toString('utf8', 0, Math.min(msg.length, 65536)).trim();
+  const senderIp = rinfo ? rinfo.address : '';
   if (line.length > 3) {
-    try { ingestEvent(parseSyslog(line)); } catch {}
+    try {
+      // Try firewall parsers first; fall back to generic syslog
+      const fwEv = parseFirewallSyslog(line, senderIp);
+      if (fwEv) {
+        ingestEvent(fwEv);
+        const alert = correlateFwEvent(fwEv);
+        if (alert) ingestEvent(alert);
+      } else {
+        ingestEvent(parseSyslog(line));
+      }
+    } catch {}
   }
 });
 
@@ -3282,17 +3991,28 @@ function start() {
   loadTickets();
   log.info(`Loaded ${fpSuppressions.length} FP suppression rule(s)`);
 
-  // Load today's incidents — auto-mark any that match a suppression rule
-  const todayInc = readDayFile(incidentsFile());
-  todayInc.forEach(i => {
-    if (!i.false_positive && isSuppressed(i.rule_id, i.host || '', i.container || '')) {
-      i.status         = 'false_positive';
-      i.false_positive = true;
-      i.fp_reason      = i.fp_reason || 'Auto-suppressed — matches FP rule';
-    }
-    incidentRing.push(i);
-  });
-  log.info(`Loaded ${todayInc.length} incidents from today's log`);
+  // Load today's + yesterday's incidents — apply persisted status overrides
+  const datesToLoad = [todayStr()];
+  // Also load yesterday so "Last 24h" view is populated on fresh start
+  const yest = new Date(); yest.setDate(yest.getDate() - 1);
+  datesToLoad.push(`${yest.getFullYear()}-${String(yest.getMonth()+1).padStart(2,'0')}-${String(yest.getDate()).padStart(2,'0')}`);
+
+  let loadedCount = 0;
+  for (const date of datesToLoad) {
+    const dayInc = readDayFile(incidentsFile(date));
+    dayInc.forEach(i => {
+      applyIncOverride(i); // restore persisted status/notes/assignment
+      if (!i.false_positive && isSuppressed(i.rule_id, i.host || '', i.container || '')) {
+        i.status         = 'false_positive';
+        i.false_positive = true;
+        i.fp_reason      = i.fp_reason || 'Auto-suppressed — matches FP rule';
+      }
+      // Avoid duplicates if same incident appears in both day files
+      if (!incidentRing.find(x => x.id === i.id)) incidentRing.push(i);
+      loadedCount++;
+    });
+  }
+  log.info(`Loaded ${loadedCount} incidents (today + yesterday) with ${Object.keys(incOverrides).length} status override(s)`);
 
   // Load today's alerts from disk, then replay any events that didn't produce alerts
   const todayAlerts = readDayFile(alertsFile());

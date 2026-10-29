@@ -7,23 +7,36 @@ function _esc(s) {
 const IncidentsView = {
   _incidents: [],
   _total: 0,
-  _suppressions: [],   // local cache of FP suppression rules for real-time filtering
+  _rules: [],
+  _suppressions: [],
   page: 0,
   pageSize: 25,
   selected: null,
   _detailTab: 'summary',
-  _mainTab: 'active',   // 'active' | 'false_positive'
+  _topTab: 'incidents',    // 'incidents' | 'triggered_rules'
+  _mainTab: 'active',      // 'active' | 'false_positive'
+  _timeRange: '24h',       // '1h' | '6h' | '24h' | '7d' | '30d' | 'custom'
+  _customFrom: '',
+  _customTo: '',
   filters: { search:'', severity:'', status:'', category:'', host:'' },
   sortCol: 'created_at', sortDir: -1,
   _interval: null,
 
+  _timeRangeMs() {
+    const map = { '1h':3600000, '6h':21600000, '24h':86400000, '7d':604800000, '30d':2592000000 };
+    return map[this._timeRange] || 86400000;
+  },
+
   render() {
-    const isFP = this._mainTab === 'false_positive';
+    const isFP   = this._mainTab === 'false_positive';
+    const isTR   = this._topTab  === 'triggered_rules';
+    const TR_RANGES = ['1h','6h','24h','7d','30d'];
+
     return `
     <div style="display:flex;flex-direction:column;height:100%;overflow:hidden">
       <!-- Header -->
-      <div style="padding:14px 20px 0;border-bottom:1px solid var(--border);background:var(--bg-surface);flex-shrink:0">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <div style="padding:6px 20px 0;border-bottom:1px solid var(--border);background:var(--bg-surface);flex-shrink:0">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:5px">
           <div>
             <div class="view-title" style="margin:0">Incidents</div>
             <div class="view-subtitle" style="margin:0" id="inc-subtitle">Loading…</div>
@@ -33,26 +46,77 @@ const IncidentsView = {
             <button class="btn btn-primary btn-sm" onclick="IncidentsView.showCreateModal()">+ New Incident</button>
           </div>
         </div>
-        <!-- Main tabs: Active | False Positives -->
-        <div style="display:flex;gap:0">
+
+        <!-- Top-level tabs: Incidents | Triggered Rules -->
+        <div style="display:flex;gap:0;border-bottom:1px solid var(--border)">
+          <button onclick="IncidentsView._switchTopTab('incidents')"
+            style="padding:4px 18px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:600;
+              border-bottom:3px solid ${!isTR?'var(--accent)':'transparent'};
+              color:${!isTR?'var(--fg-primary)':'var(--muted)'}">
+            Incidents
+          </button>
+          <button onclick="IncidentsView._switchTopTab('triggered_rules')"
+            style="padding:4px 18px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:600;
+              border-bottom:3px solid ${isTR?'var(--accent)':'transparent'};
+              color:${isTR?'var(--fg-primary)':'var(--muted)'}">
+            Triggered Rules
+            <span style="margin-left:5px;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:700;
+              background:${isTR?'var(--accent)':'var(--high)'};color:#fff" id="tr-badge">
+              ${this._rules.filter(r=>r.trigger_count>0).length || '…'}
+            </span>
+          </button>
+        </div>
+
+        ${isTR ? '' : `
+        <!-- Sub-tabs under Incidents: Active | False Positives -->
+        <div style="display:flex;gap:0;padding-top:4px">
           <button onclick="IncidentsView._switchMainTab('active')"
-            style="padding:8px 18px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:600;
-              border-bottom:3px solid ${!isFP?'var(--accent)':'transparent'};
+            style="padding:3px 16px;background:none;border:none;cursor:pointer;font-size:12px;font-weight:600;
+              border-bottom:2px solid ${!isFP?'var(--accent)':'transparent'};
               color:${!isFP?'var(--fg-primary)':'var(--muted)'}">
             Active Incidents
           </button>
           <button onclick="IncidentsView._switchMainTab('false_positive')"
-            style="padding:8px 18px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:600;
-              border-bottom:3px solid ${isFP?'var(--medium)':'transparent'};
+            style="padding:3px 16px;background:none;border:none;cursor:pointer;font-size:12px;font-weight:600;
+              border-bottom:2px solid ${isFP?'var(--medium)':'transparent'};
               color:${isFP?'var(--medium)':'var(--muted)'}">
             ⊘ False Positives
           </button>
         </div>
+        `}
       </div>
 
-      ${isFP ? '' : `
+      ${!isTR ? `
+      <!-- Time range bar -->
+      <div style="padding:6px 20px;border-bottom:1px solid var(--border);background:var(--bg-surface);display:flex;align-items:center;gap:4px;flex-shrink:0">
+        <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-right:6px">Time Range</span>
+        ${TR_RANGES.map(r=>`
+          <button onclick="IncidentsView._setTimeRange('${r}')"
+            style="padding:3px 10px;font-size:11px;font-weight:600;border-radius:4px;cursor:pointer;
+              background:${this._timeRange===r?'var(--accent)':'transparent'};
+              color:${this._timeRange===r?'#fff':'var(--muted)'};
+              border:1px solid ${this._timeRange===r?'var(--accent)':'var(--border)'}">
+            Last ${r}
+          </button>`).join('')}
+        <button onclick="IncidentsView._setTimeRange('custom')"
+          style="padding:3px 10px;font-size:11px;font-weight:600;border-radius:4px;cursor:pointer;
+            background:${this._timeRange==='custom'?'var(--accent)':'transparent'};
+            color:${this._timeRange==='custom'?'#fff':'var(--muted)'};
+            border:1px solid ${this._timeRange==='custom'?'var(--accent)':'var(--border)'}">
+          Custom
+        </button>
+        ${this._timeRange==='custom' ? `
+          <input type="datetime-local" id="inc-from" style="font-size:11px;padding:3px 6px;background:var(--bg-base);color:var(--fg-primary);border:1px solid var(--border);border-radius:4px"
+            value="${this._customFrom}" onchange="IncidentsView._customFrom=this.value;IncidentsView._load()">
+          <span style="color:var(--muted);font-size:11px">→</span>
+          <input type="datetime-local" id="inc-to" style="font-size:11px;padding:3px 6px;background:var(--bg-base);color:var(--fg-primary);border:1px solid var(--border);border-radius:4px"
+            value="${this._customTo}" onchange="IncidentsView._customTo=this.value;IncidentsView._load()">
+        ` : `<span style="margin-left:auto;font-size:11px;color:var(--muted)">Last ${this._timeRange}</span>`}
+      </div>` : ''}
+
+      ${(!isTR && !isFP) ? `
       <!-- Filter bar (active incidents only) -->
-      <div style="padding:10px 20px;border-bottom:1px solid var(--border);background:var(--bg-surface);display:flex;gap:10px;flex-wrap:wrap;flex-shrink:0">
+      <div style="padding:8px 20px;border-bottom:1px solid var(--border);background:var(--bg-surface);display:flex;gap:10px;flex-wrap:wrap;flex-shrink:0">
         <input class="search-input" id="inc-search" placeholder="Search incidents…"
           style="flex:1;min-width:180px;max-width:240px"
           oninput="IncidentsView._setFilter('search',this.value)" value="${this.filters.search}">
@@ -81,12 +145,32 @@ const IncidentsView = {
           <option value="">All Hosts</option>
           ${(SIEM_DATA.knownHosts||[]).map(h=>`<option value="${h}" ${this.filters.host===h?'selected':''}>${h}</option>`).join('')}
         </select>
-      </div>`}
+      </div>` : ''}
 
-      <!-- Split pane -->
+      <!-- Triggered Rules view -->
+      ${isTR ? `
+      <div style="flex:1;overflow-y:auto;min-height:0" id="tr-pane">
+        <table class="data-table" style="min-width:820px">
+          <thead><tr>
+            <th style="width:32px">On</th>
+            <th>Rule Name</th>
+            <th style="width:160px">Category</th>
+            <th style="width:80px">Severity</th>
+            <th style="width:80px">Triggers</th>
+            <th style="width:80px">Recent</th>
+            <th style="width:150px">Last Triggered</th>
+            <th style="width:90px">MITRE</th>
+            <th style="width:100px">Actions</th>
+          </tr></thead>
+          <tbody id="tr-tbody">
+            <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted)">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>` : `
+      <!-- Split pane — incident list + detail -->
       <div id="inc-split" style="flex:1;display:grid;grid-template-columns:1fr 0;overflow:hidden;min-height:0">
         <!-- List -->
-        <div style="overflow-y:auto" id="inc-list-pane">
+        <div style="overflow-y:auto;min-height:0" id="inc-list-pane">
           <table class="data-table" style="min-width:${isFP?'860':'800'}px">
             <thead>
               <tr>
@@ -97,7 +181,7 @@ const IncidentsView = {
                 <th style="width:${isFP?'200':'100'}px">${isFP?'FP Reason':'Status'}</th>
                 <th style="width:120px">Host / Container</th>
                 <th style="width:140px">Flagged</th>
-                ${isFP ? '<th style="width:90px">Actions</th>' : '<th style="width:90px">Actions</th>'}
+                <th style="width:90px">Actions</th>
               </tr>
             </thead>
             <tbody id="inc-tbody">
@@ -107,8 +191,8 @@ const IncidentsView = {
           <div id="inc-pagination" style="padding:12px 20px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"></div>
         </div>
         <!-- Detail pane (hidden until row selected) -->
-        <div id="inc-detail" style="overflow-y:auto;border-left:1px solid var(--border);background:var(--bg-surface)"></div>
-      </div>
+        <div id="inc-detail" style="overflow:hidden;border-left:1px solid var(--border);background:var(--bg-surface)"></div>
+      </div>`}
     </div>`;
   },
 
@@ -116,8 +200,20 @@ const IncidentsView = {
     if (!this.filters.host && SIEM_DATA.hostFilter.host) this.filters.host = SIEM_DATA.hostFilter.host;
     this._loadSuppressions();
     this._load();
+    this._loadRules();
     clearInterval(this._interval);
     this._interval = setInterval(() => this._load(), 30000);
+  },
+
+  async _loadRules() {
+    try {
+      const r = await SIEM_DATA.apiFetch('/api/rules');
+      this._rules = Array.isArray(r) ? r : [];
+      // Update badge
+      const badge = document.getElementById('tr-badge');
+      if (badge) badge.textContent = this._rules.filter(r => r.trigger_count > 0).length;
+      if (this._topTab === 'triggered_rules') this._renderTriggeredRules();
+    } catch { this._rules = []; }
   },
 
   async _loadSuppressions() {
@@ -139,21 +235,54 @@ const IncidentsView = {
     clearInterval(this._interval);
   },
 
+  _switchTopTab(tab) {
+    this._topTab  = tab;
+    this.selected = null;
+    this.page     = 0;
+    const container = document.getElementById('view-container');
+    if (container) { container.innerHTML = this.render(); this.mount(container); }
+  },
+
   _switchMainTab(tab) {
     this._mainTab = tab;
     this.selected = null;
     this.page = 0;
-    // Re-render the whole view so the tab bar and filter bar update
     const container = document.getElementById('view-container');
-    if (container) {
-      container.innerHTML = this.render();
-      this.mount(container);
-    }
+    if (container) { container.innerHTML = this.render(); this.mount(container); }
+  },
+
+  _setTimeRange(range) {
+    this._timeRange = range;
+    this.page = 0;
+    // Re-render header only (time range buttons) then reload data
+    const container = document.getElementById('view-container');
+    if (container) { container.innerHTML = this.render(); this.mount(container); }
+  },
+
+  _investigate(id) {
+    // Mark as investigating + open detail pane
+    this._updateStatus(id, 'investigating').then(() => {
+      this._select(id);
+      this._detailTab = 'summary';
+      const detail = document.getElementById('inc-detail');
+      if (detail) detail.innerHTML = this._renderDetail(id);
+    });
   },
 
   async _load() {
+    if (this._topTab === 'triggered_rules') { this._renderTriggeredRules(); return; }
     try {
       const params = new URLSearchParams({ limit: this.pageSize, offset: this.page * this.pageSize });
+
+      // Time range
+      if (this._timeRange === 'custom') {
+        if (this._customFrom) params.set('from', new Date(this._customFrom).toISOString());
+        if (this._customTo)   params.set('to',   new Date(this._customTo).toISOString());
+      } else {
+        const from = new Date(Date.now() - this._timeRangeMs()).toISOString();
+        params.set('from', from);
+      }
+
       if (this._mainTab === 'false_positive') {
         params.set('fp', 'true');
         if (this.filters.search) params.set('search', this.filters.search);
@@ -161,15 +290,78 @@ const IncidentsView = {
         if (this.filters.severity) params.set('severity', this.filters.severity);
         if (this.filters.status)   params.set('status',   this.filters.status);
         if (this.filters.search)   params.set('search',   this.filters.search);
+        if (this.filters.category) params.set('category', this.filters.category);
       }
       const h = this.filters.host || SIEM_DATA.hostFilter.host;
       if (h) params.set('host', h);
       const r = await SIEM_DATA.apiFetch(`/api/incidents?${params}`);
-      // Server already excludes FP-suppressed and CTI incidents; just use what it returns
       this._incidents = r.incidents || [];
       this._total     = r.total || 0;
     } catch { this._incidents = []; this._total = 0; }
     this._render();
+  },
+
+  _renderTriggeredRules() {
+    const tbody = document.getElementById('tr-tbody');
+    if (!tbody) return;
+    const SEV = { critical:'var(--critical)', high:'var(--high)', medium:'var(--medium)', low:'var(--low)', info:'var(--muted)' };
+    const rules = [...this._rules].sort((a,b) => (b.trigger_count||0) - (a.trigger_count||0));
+    if (!rules.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted)">Loading rules…</td></tr>`;
+      return;
+    }
+    const sub = document.getElementById('inc-subtitle');
+    if (sub) sub.textContent = `${rules.filter(r=>r.trigger_count>0).length} rules triggered | ${rules.length} total rules`;
+    tbody.innerHTML = rules.map(r => {
+      const sc = SEV[r.severity] || 'var(--muted)';
+      const lastTs = r.last_triggered && r.last_triggered !== '—'
+        ? new Date(r.last_triggered).toLocaleString() : '—';
+      const mitreUrl = r.mitre_technique && r.mitre_technique !== 'T0000'
+        ? `https://attack.mitre.org/techniques/${r.mitre_technique.replace('.','/') }` : '';
+      return `<tr style="opacity:${r.trigger_count>0?'1':'0.5'}">
+        <td onclick="event.stopPropagation()">
+          <label class="toggle" title="${r.status}">
+            <input type="checkbox" ${r.status==='enabled'?'checked':''}
+              onchange="IncidentsView._toggleRule('${r.id}',this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </td>
+        <td style="font-size:12px;font-weight:600">${_esc(r.name)}</td>
+        <td style="font-size:11px;color:var(--muted)">${_esc(r.category||'')}</td>
+        <td><span style="padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;
+          background:${sc}22;color:${sc};text-transform:uppercase">${r.severity}</span></td>
+        <td style="font-size:12px;font-weight:700;text-align:center;color:${r.trigger_count>0?'var(--high)':'var(--muted)'}">${r.trigger_count||0}</td>
+        <td style="font-size:12px;font-weight:600;text-align:center;color:${r.recent_count>0?'var(--critical)':'var(--muted)'}">${r.recent_count||0}</td>
+        <td style="font-size:11px;color:var(--muted)">${lastTs}</td>
+        <td>${mitreUrl
+          ? `<a href="${mitreUrl}" target="_blank" style="font-size:11px;color:var(--accent);text-decoration:none">${_esc(r.mitre_technique)} ↗</a>`
+          : `<span style="font-size:11px;color:var(--muted)">${_esc(r.mitre_technique||'—')}</span>`}</td>
+        <td onclick="event.stopPropagation()" style="display:flex;gap:4px">
+          <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px"
+            title="View incidents from this rule"
+            onclick="IncidentsView._filterByRule('${_esc(r.id)}')">Incidents</button>
+          <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px"
+            title="Edit rule" onclick="App.nav('rules')">Edit</button>
+        </td>
+      </tr>`;
+    }).join('');
+  },
+
+  async _toggleRule(id, enabled) {
+    try {
+      await SIEM_DATA.apiFetch(`/api/rules/${id}`, { method:'PUT', body: JSON.stringify({ enabled }) });
+      App.toast(enabled ? 'Rule enabled' : 'Rule disabled', 'success');
+      this._loadRules();
+    } catch(e) { App.toast('Failed: ' + e.message, 'error'); }
+  },
+
+  _filterByRule(ruleId) {
+    this._topTab  = 'incidents';
+    this._mainTab = 'active';
+    this.filters.search = ruleId;
+    this.page = 0;
+    const container = document.getElementById('view-container');
+    if (container) { container.innerHTML = this.render(); this.mount(container); }
   },
 
   _render() {
@@ -179,7 +371,8 @@ const IncidentsView = {
       if (sub) sub.textContent = `${this._total} false positive${this._total!==1?'s':''} — suppressed from future detection`;
     } else {
       const open = this._incidents.filter(i => i.status === 'open' || i.status === 'investigating').length;
-      if (sub) sub.textContent = `${open} active | ${this._total} total`;
+      const label = this._timeRange === 'custom' ? 'custom range' : `last ${this._timeRange}`;
+      if (sub) sub.textContent = `${open} active | ${this._total} total (${label})`;
     }
 
     const SEV_COL = { critical:'var(--critical)', high:'var(--high)', medium:'var(--medium)', low:'var(--low)', info:'var(--muted)' };
@@ -237,9 +430,9 @@ const IncidentsView = {
           <td><span style="font-size:11px;font-weight:600;color:${stColor}">${i.status}</span></td>
           <td style="font-size:11px;font-family:monospace;color:var(--muted)">${host}</td>
           <td style="font-size:11px;color:var(--muted)">${ts}</td>
-          <td onclick="event.stopPropagation()" style="display:flex;gap:4px">
-            <button class="btn btn-sm btn-ghost" style="font-size:11px;padding:2px 7px"
-              title="Mark Investigating" onclick="IncidentsView._updateStatus('${i.id}','investigating')">▶</button>
+          <td onclick="event.stopPropagation()" style="display:flex;gap:4px;align-items:center">
+            <button class="btn btn-sm btn-ghost" style="font-size:11px;padding:2px 7px;color:var(--accent)"
+              title="Investigate — open detail pane" onclick="IncidentsView._investigate('${i.id}')">▶</button>
             <button class="btn btn-sm btn-ghost" style="font-size:11px;padding:2px 7px;color:var(--low)"
               title="Mark Resolved" onclick="IncidentsView._updateStatus('${i.id}','resolved')">✓</button>
             <button class="btn btn-sm btn-ghost" style="font-size:11px;padding:2px 7px;color:var(--medium)"
@@ -398,7 +591,7 @@ const IncidentsView = {
       <!-- Actions -->
       <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary btn-sm"
-          onclick="App.nav('tickets');setTimeout(()=>TicketsView._openCreate('${i.id}',${JSON.stringify(i.title||i.rule_name||'')}),150)">🎫 Raise Ticket</button>
+          onclick="IncidentsView._raiseTicket('${i.id}')">🎫 Raise Ticket</button>
         <button class="btn btn-sm" style="color:var(--high);border:1px solid var(--high);border-radius:5px;padding:4px 10px;font-size:11px;background:transparent;cursor:pointer"
           onclick="IncidentsView._showFPModal('${i.id}')">⚠ False Positive</button>
         <button class="btn btn-sm" style="color:var(--critical);border:1px solid var(--critical);border-radius:5px;padding:4px 10px;font-size:11px;background:transparent;cursor:pointer"
@@ -450,7 +643,7 @@ const IncidentsView = {
     }
 
     return `
-    <div style="display:flex;flex-direction:column;height:100%">
+    <div style="display:flex;flex-direction:column;height:100%;min-height:0">
       <!-- Header -->
       <div style="padding:16px 20px 0;flex-shrink:0">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
@@ -561,6 +754,13 @@ const IncidentsView = {
       await SIEM_DATA.apiFetch(`/api/incidents/${id}`, { method:'PUT', body: JSON.stringify({ status }) });
       await this._load();
     } catch (e) { App.toast('Failed: ' + e.message, 'error'); }
+    return true;
+  },
+
+  _raiseTicket(id) {
+    const inc = this._incidents.find(x => x.id === id);
+    if (!inc) { App.toast('Incident not found', 'error'); return; }
+    App.nav('tickets', { fromIncident: inc });
   },
 
   async _delete(id) {
@@ -726,6 +926,17 @@ const IncidentsView = {
       if (data && this._isSuppressed(data)) return;
       // Otherwise reload to pick it up
       this._load();
+    }
+    if (type === 'ws_incident_update') {
+      // Incident status was synced from a ticket action — patch in-place and re-render
+      if (!data) return;
+      const idx = this._incidents.findIndex(i => i.id === data.id);
+      if (idx !== -1) {
+        this._incidents[idx] = { ...this._incidents[idx], ...data };
+      } else {
+        // Not in current list — may need a load if filters would include it
+      }
+      this._render();
     }
     if (type === 'ws_fp_suppressed') {
       // Server broadcast when a new FP suppression is created by any client
